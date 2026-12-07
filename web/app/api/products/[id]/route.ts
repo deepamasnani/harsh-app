@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdmin, jsonError } from "@/lib/auth";
+
+export const preferredRegion = ["sin1"];
 
 function out(p: {
   id: number;
@@ -55,7 +57,11 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   if (error) return error;
   const { id } = await params;
   const p = await prisma.product.findUnique({ where: { id: Number(id) } });
-  if (!p) return NextResponse.json({ detail: "Product not found" }, { status: 404 });
-  await prisma.product.update({ where: { id: p.id }, data: { isActive: false } });
-  return NextResponse.json({ ok: true });
+  if (!p) return jsonError("Product not found", 404);
+  await prisma.$transaction(async (tx) => {
+    await tx.invoiceItem.updateMany({ where: { productId: p.id }, data: { productId: null } });
+    await tx.stockReturn.updateMany({ where: { productId: p.id }, data: { productId: null } });
+    await tx.product.delete({ where: { id: p.id } });
+  });
+  return NextResponse.json({ ok: true, sku: p.sku, name: p.name });
 }

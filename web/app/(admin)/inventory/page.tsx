@@ -77,9 +77,16 @@ export default function Inventory() {
   }
 
   async function remove(p) {
-    if (!confirm(`Hide ${p.name} from inventory?`)) return;
-    await api(`/api/products/${p.id}`, { method: "DELETE" });
-    await load();
+    if (!confirm(`Delete ${p.name}? It will leave stock. Old bills keep the name.`)) return;
+    setErr("");
+    try {
+      await api(`/api/products/${p.id}`, { method: "DELETE" });
+      setOpen(false);
+      setEditing(null);
+      await load();
+    } catch (ex) {
+      setErr(ex.message);
+    }
   }
 
   async function onFile(e) {
@@ -184,8 +191,8 @@ export default function Inventory() {
                   <button onClick={() => startEdit(p)} className="text-ink underline mr-3">
                     Edit
                   </button>
-                  <button onClick={() => remove(p)} className="text-stone-400 hover:text-red-700">
-                    Hide
+                  <button onClick={() => remove(p)} className="text-red-700">
+                    Delete
                   </button>
                 </td>
               </tr>
@@ -203,26 +210,31 @@ export default function Inventory() {
 
       <div className="md:hidden space-y-2">
         {rows.map((p) => (
-          <button
-            key={p.id}
-            onClick={() => startEdit(p)}
-            className="w-full text-left rounded-2xl bg-white border border-stone-200 p-4"
-          >
-            <div className="flex justify-between gap-3">
-              <div>
-                <p className="font-medium">{p.name}</p>
-                <p className="text-xs text-stone-500 mt-0.5">
-                  {p.sku} · {p.category}
-                </p>
+          <div key={p.id} className="rounded-2xl bg-white border border-stone-200 p-4">
+            <button type="button" onClick={() => startEdit(p)} className="w-full text-left">
+              <div className="flex justify-between gap-3">
+                <div>
+                  <p className="font-medium">{p.name}</p>
+                  <p className="text-xs text-stone-500 mt-0.5">
+                    {p.sku} · {p.category}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p>{inr(p.price)}</p>
+                  <p className={`text-xs ${p.stock <= 10 ? "text-orange-700" : "text-stone-500"}`}>
+                    {qty(p.stock, p.unit)}
+                  </p>
+                </div>
               </div>
-              <div className="text-right">
-                <p>{inr(p.price)}</p>
-                <p className={`text-xs ${p.stock <= 10 ? "text-orange-700" : "text-stone-500"}`}>
-                  {qty(p.stock, p.unit)}
-                </p>
-              </div>
-            </div>
-          </button>
+            </button>
+            <button
+              type="button"
+              onClick={() => remove(p)}
+              className="mt-2 text-sm text-red-700"
+            >
+              Delete
+            </button>
+          </div>
         ))}
         {!rows.length && (
           <p className="text-sm text-stone-500 px-1 py-6 text-center">
@@ -258,6 +270,15 @@ export default function Inventory() {
               <button type="button" onClick={() => setOpen(false)} className="flex-1 rounded-xl border py-3">
                 Cancel
               </button>
+              {editing && (
+                <button
+                  type="button"
+                  onClick={() => remove({ id: editing, name: form.name })}
+                  className="flex-1 rounded-xl border border-red-200 text-red-700 py-3"
+                >
+                  Delete
+                </button>
+              )}
               <button className="flex-1 rounded-xl bg-ink text-white py-3 font-semibold">Save</button>
             </div>
           </form>
