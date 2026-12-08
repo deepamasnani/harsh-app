@@ -99,13 +99,31 @@ model StockReturn {
 }
 
 model Payment {
-  id        Int      @id @default(autoincrement())
-  invoiceId Int
-  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  amount    Float
-  kind      String
-  note      String   @default("")
-  createdAt DateTime @default(now())
+  id         Int       @id @default(autoincrement())
+  invoiceId  Int
+  invoice    Invoice   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount     Float
+  kind       String
+  note       String    @default("")
+  createdAt  DateTime  @default(now())
+  reversedAt DateTime?
+
+  @@index([createdAt])
+}
+
+model AuditLog {
+  id            Int      @id @default(autoincrement())
+  action        String
+  invoiceId     Int?
+  invoiceNumber String   @default("")
+  customerName  String   @default("")
+  amount        Float    @default(0)
+  detail        String   @default("")
+  actorUsername String   @default("")
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action])
 }
 
 model GoogleDriveConnection {

@@ -7,6 +7,7 @@ import { useParams, usePathname } from "next/navigation";
 import { api } from "@/lib/api";
 import AuthImg from "@/components/AuthImg";
 import PayBox from "@/components/PayBox";
+import BillActions from "@/components/BillActions";
 import SettleAllBox from "@/components/SettleAllBox";
 import StatusBadge from "@/components/StatusBadge";
 import { inr, when } from "@/lib/utils";
@@ -29,12 +30,6 @@ export default function CustomerFolder() {
   const invoices = useMemo(() => rows.filter((r) => r.customer_key === key), [rows, key]);
   const head = invoices[0];
   const outstanding = invoices.filter((i) => i.status === "credit").reduce((s, i) => s + Number(i.balance || 0), 0);
-
-  async function cancel(id) {
-    if (!confirm("Cancel this pending bill and restore stock?")) return;
-    await api(`/api/invoices/${id}/cancel`, { method: "POST" });
-    await load();
-  }
 
   if (err) return <p className="text-red-700">{err}</p>;
   if (!head) return <p className="text-stone-500">This folder is empty.</p>;
@@ -91,16 +86,7 @@ export default function CustomerFolder() {
             {inv.signature_url && (
               <AuthImg src={inv.signature_url} alt="Signature" className="mt-3 h-16 object-contain bg-stone-50 rounded-lg border border-stone-200 px-2" />
             )}
-            <div className="flex gap-3 mt-3 text-sm">
-              <Link href={`/print/${inv.id}`} className="underline">
-                View / print
-              </Link>
-              {inv.status === "pending" && (
-                <button onClick={() => cancel(inv.id)} className="text-stone-500">
-                  Cancel bill
-                </button>
-              )}
-            </div>
+            <BillActions invoice={inv} onDone={load} />
           </div>
         ))}
       </div>

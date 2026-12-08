@@ -3,15 +3,17 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { inr, qty, when } from "@/lib/utils";
 import { useAuth } from "@/components/AuthProvider";
 import AuthImg from "@/components/AuthImg";
+import BillActions from "@/components/BillActions";
 import { saveOrShareFile } from "@/lib/share-file";
 
 export default function InvoicePrint() {
   const { id } = useParams();
+  const nav = useRouter();
   const { user } = useAuth();
   const [inv, setInv] = useState<any>(null);
   const [err, setErr] = useState("");
@@ -63,6 +65,16 @@ export default function InvoicePrint() {
           </button>
         </div>
         </div>
+        {user?.role === "admin" && (
+          <div className="max-w-2xl mx-auto px-4 pb-3">
+            <BillActions
+              invoice={inv}
+              showView={false}
+              onDone={() => api(`/api/invoices/${id}`).then(setInv).catch((e) => setErr(e.message))}
+              onDeleted={() => nav.push(back)}
+            />
+          </div>
+        )}
       </div>
 
       <article className="print-sheet max-w-2xl mx-auto bg-white shadow-sheet mx-4 mt-4 mb-10 p-6 sm:p-10 text-ink">

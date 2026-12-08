@@ -16,7 +16,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 
   const [invoices, returns] = await Promise.all([
     prisma.invoice.findMany({
-      where: { customerId: customer.id },
+      where: { customerId: customer.id, status: { not: "cancelled" } },
       include: {
         items: { select: { id: true } },
         payments: { orderBy: { createdAt: "asc" } },

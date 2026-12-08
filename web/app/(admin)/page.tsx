@@ -26,6 +26,13 @@ export default function Dashboard() {
   return (
     <div>
       <h1 className="text-2xl font-semibold tracking-tight mb-4">Today</h1>
+      <Link href="/cash" className="mb-3 block rounded-3xl bg-white p-4 border border-slate-200">
+        <p className="text-xs text-slate-500">Cash received today</p>
+        <p className="text-2xl font-semibold mt-2 tracking-tight">{inr(data.today_cash)}</p>
+        <p className="text-sm text-slate-500 mt-1">
+          Yesterday {inr(data.yesterday_cash)} · Daily cash report
+        </p>
+      </Link>
       <div className="grid grid-cols-2 gap-3">
         {cards.map((c) => (
           <Link key={c.label} href={c.to} className="rounded-3xl bg-white p-4 border border-slate-200">

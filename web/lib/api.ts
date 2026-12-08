@@ -9,6 +9,7 @@ const TTL_MS: Record<string, number> = {
   "/api/credits": 15_000,
   "/api/invoices": 12_000,
   "/api/stats": 30_000,
+  "/api/cash-received": 12_000,
 };
 
 const mem = new Map<string, { at: number; data: unknown }>();
@@ -144,6 +145,7 @@ export async function api<T = any>(path: string, options: ApiOptions = {}): Prom
     invalidateApi("/api/products");
     invalidateApi("/api/customers");
     invalidateApi("/api/stats");
+    invalidateApi("/api/cash-received");
   }
   return data;
 }

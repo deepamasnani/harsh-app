@@ -22,9 +22,16 @@ export default function Billing() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [loadingSkus, setLoadingSkus] = useState(true);
+  const [editId, setEditId] = useState("");
+  const [editNumber, setEditNumber] = useState("");
 
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
+    const edit = p.get("edit");
+    if (edit) {
+      setEditId(edit);
+      return;
+    }
     const name = p.get("name");
     if (!name) return;
     setCustomer({
@@ -84,6 +91,42 @@ export default function Billing() {
       .finally(() => setLoadingSkus(false));
   }, []);
 
+  useEffect(() => {
+    if (!editId || loadingSkus) return;
+    api(`/api/invoices/${editId}`, { skipCache: true })
+      .then((inv) => {
+        setEditNumber(inv.number);
+        setCustomer({
+          customer_name: inv.customer_name || "",
+          customer_phone: inv.customer_phone || "",
+          customer_shop: inv.customer_shop || "",
+          notes: inv.notes || "",
+        });
+        setPicked({
+          name: inv.customer_name,
+          phone: inv.customer_phone,
+          shop: inv.customer_shop,
+        });
+        setCart(
+          (inv.items || []).map((it) => {
+            const product =
+              catalog.find((p) => p.id === it.product_id) || catalog.find((p) => p.sku === it.sku);
+            return {
+              product_id: it.product_id || product?.id,
+              sku: it.sku,
+              name: it.name,
+              unit: it.unit,
+              price: it.unit_price ?? 0,
+              quantity: it.quantity,
+              stock: product?.stock,
+            };
+          })
+        );
+        setCartOpen(true);
+      })
+      .catch((e) => setErr(e.message));
+  }, [editId, loadingSkus]);
+
   const needle = q.trim().toLowerCase();
   const products = needle
     ? catalog.filter((p) =>
@@ -132,19 +175,24 @@ export default function Billing() {
       setErr("Add at least one item");
       return;
     }
+    if (editId && cart.some((i) => !i.product_id)) {
+      setErr("A SKU on this bill is missing from stock and cannot be saved. Remove it or add it back to stock.");
+      setCartOpen(true);
+      return;
+    }
     setBusy(true);
     try {
-      const inv = await api("/api/invoices", {
-        method: "POST",
-        body: {
-          ...customer,
-          items: cart.map((i) => ({
-            product_id: i.product_id,
-            quantity: i.quantity,
-            unit_price: i.price === "" ? 0 : Number(i.price) || 0,
-          })),
-        },
-      });
+      const payload = {
+        ...customer,
+        items: cart.map((i) => ({
+          product_id: i.product_id,
+          quantity: i.quantity,
+          unit_price: i.price === "" ? 0 : Number(i.price) || 0,
+        })),
+      };
+      const inv = editId
+        ? await api(`/api/invoices/${editId}`, { method: "PUT", body: payload })
+        : await api("/api/invoices", { method: "POST", body: payload });
       nav.push(`/print/${inv.id}`);
     } catch (ex) {
       setErr(ex.message);
@@ -157,7 +205,7 @@ export default function Billing() {
   return (
     <div className="pb-36">
       <div className="flex items-end justify-between gap-3 mb-3">
-        <h1 className="text-2xl font-semibold tracking-tight">New bill</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{editNumber ? `Edit ${editNumber}` : "New bill"}</h1>
         <Link href="/customers" className="text-sm text-brass-700 font-medium pb-0.5">
           Saved names
         </Link>
@@ -174,9 +222,10 @@ export default function Billing() {
           }}
           onBlur={() => setTimeout(() => setOpenNames(false), 180)}
           placeholder="Type a saved name or a new one"
-          className="w-full rounded-2xl border-2 border-ink bg-white px-3 py-3 outline-none"
+          className="w-full rounded-2xl border-2 border-ink bg-white px-3 py-3 outline-none disabled:bg-slate-50"
           autoComplete="off"
           enterKeyHint="next"
+          disabled={Boolean(editId)}
         />
         {openNames && (
           <div className="absolute z-30 left-0 right-0 mt-1 rounded-2xl border border-slate-200 bg-white shadow-sheet overflow-hidden max-h-64 overflow-y-auto">
@@ -317,7 +366,7 @@ export default function Billing() {
                 disabled={busy}
                 className="mt-3 w-full rounded-2xl bg-brass-500 text-white font-semibold py-3.5 disabled:opacity-60"
               >
-                {busy ? "Sending…" : "Generate bill"}
+                {busy ? "Saving…" : editNumber ? "Save changes" : "Generate bill"}
               </button>
             </div>
           )}

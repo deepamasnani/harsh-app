@@ -55,11 +55,34 @@ export function amountInWords(amount: number) {
 const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
 
 export function todayBoundsUtc() {
+  return dayBoundsIst();
+}
+
+export function dayBoundsIst(ymd?: string | null) {
+  if (ymd && /^\d{4}-\d{2}-\d{2}$/.test(ymd)) {
+    const year = Number(ymd.slice(0, 4));
+    const month = Number(ymd.slice(5, 7)) - 1;
+    const day = Number(ymd.slice(8, 10));
+    const start = new Date(Date.UTC(year, month, day) - IST_OFFSET_MS);
+    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+    return { start, end, key: ymd };
+  }
   const now = new Date(Date.now() + IST_OFFSET_MS);
   const startIst = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const start = new Date(startIst - IST_OFFSET_MS);
   const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
-  return { start, end };
+  const key = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-${String(now.getUTCDate()).padStart(2, "0")}`;
+  return { start, end, key };
+}
+
+export function dayLabelIst(ymd: string) {
+  const [year, month, day] = ymd.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 export function monthBoundsIst(ym?: string) {

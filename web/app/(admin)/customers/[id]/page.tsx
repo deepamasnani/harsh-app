@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import AuthImg from "@/components/AuthImg";
 import PayBox from "@/components/PayBox";
+import BillActions from "@/components/BillActions";
 import SettleAllBox from "@/components/SettleAllBox";
 import StatusBadge from "@/components/StatusBadge";
 import ReturnBox from "@/components/ReturnBox";
@@ -29,12 +30,6 @@ export default function CustomerPage() {
   const bills = data?.invoices || [];
   const credits = useMemo(() => bills.filter((i) => i.status === "credit"), [bills]);
   const returns = data?.returns || [];
-
-  async function cancel(invoiceId) {
-    if (!confirm("Cancel this pending bill and restore stock?")) return;
-    await api(`/api/invoices/${invoiceId}/cancel`, { method: "POST" });
-    await load();
-  }
 
   if (err) return <p className="text-red-700">{err}</p>;
   if (!data) return <p className="text-slate-500">Loading customer…</p>;
@@ -121,16 +116,7 @@ export default function CustomerPage() {
                   className="mt-3 h-16 object-contain bg-slate-50 rounded-lg border border-slate-200 px-2"
                 />
               )}
-              <div className="flex gap-3 mt-3 text-sm">
-                <Link href={`/print/${inv.id}`} className="underline">
-                  View / print
-                </Link>
-                {inv.status === "pending" && (
-                  <button onClick={() => cancel(inv.id)} className="text-slate-500">
-                    Cancel bill
-                  </button>
-                )}
-              </div>
+              <BillActions invoice={inv} onDone={load} />
             </div>
           ))}
           {!(tab === "credit" ? credits : bills).length && (

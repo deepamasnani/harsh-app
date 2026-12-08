@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { api } from "@/lib/api";
 import { inr, qty } from "@/lib/utils";
 
@@ -84,6 +85,10 @@ export default function StatsPage() {
           <p className="text-2xl font-semibold mt-1 tracking-tight">{inr(data.credit)}</p>
         </div>
       </div>
+      <Link href="/cash" className="mt-3 block rounded-3xl bg-white border border-slate-200 p-4">
+        <p className="text-xs text-slate-500">Cash received</p>
+        <p className="text-sm text-brass-700 font-medium mt-1">Open daily cash report</p>
+      </Link>
 
       {data.top && (
         <div className="mt-3 rounded-3xl bg-white border border-slate-200 p-4">

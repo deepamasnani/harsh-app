@@ -30,17 +30,20 @@ export function invoiceOut(inv: Inv, withItems = true) {
     settled_at: inv.settledAt ? inv.settledAt.toISOString() : null,
     item_count: inv.items.length,
     shop: shop(),
-    payments: inv.payments.map((p) => ({
-      id: p.id,
-      amount: money(p.amount),
-      kind: p.kind,
-      note: p.note,
-      created_at: p.createdAt.toISOString(),
-    })),
+    payments: inv.payments
+      .filter((p) => !p.reversedAt)
+      .map((p) => ({
+        id: p.id,
+        amount: money(p.amount),
+        kind: p.kind,
+        note: p.note,
+        created_at: p.createdAt.toISOString(),
+      })),
   };
   if (withItems) {
     data.items = inv.items.map((it) => ({
       id: it.id,
+      product_id: it.productId,
       sku: it.sku,
       name: it.name,
       unit: it.unit,

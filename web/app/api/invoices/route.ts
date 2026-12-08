@@ -16,6 +16,7 @@ export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams.get("q")?.trim() || "";
   const where: Record<string, unknown> = {};
   if (status) where.status = status;
+  else where.status = { not: "cancelled" };
   if (q) {
     where.OR = [
       { number: { contains: q, mode: "insensitive" } },
