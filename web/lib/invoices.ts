@@ -25,6 +25,7 @@ export function invoiceOut(inv: Inv, withItems = true) {
     amount_words: amountInWords(total),
     signature_url: inv.signaturePath || inv.signatureFileId ? `/api/files/signature/${inv.id}` : null,
     pdf_url: `/api/files/invoice/${inv.id}`,
+    slip_pdf_url: `/api/files/invoice/${inv.id}?slip=1`,
     created_at: inv.createdAt.toISOString(),
     delivered_at: inv.deliveredAt ? inv.deliveredAt.toISOString() : null,
     settled_at: inv.settledAt ? inv.settledAt.toISOString() : null,

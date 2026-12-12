@@ -210,3 +210,219 @@ export async function buildInvoicePdf(
 
   return Buffer.from(await pdf.save());
 }
+
+const SLIP_W = 227; // 80mm
+const SLIP_M = 10;
+
+function wrapLines(font: PDFFont, text: string, size: number, max: number) {
+  const words = String(text || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!words.length) return [] as string[];
+  const lines: string[] = [];
+  let cur = "";
+  for (const word of words) {
+    const next = cur ? `${cur} ${word}` : word;
+    if (font.widthOfTextAtSize(next, size) <= max) {
+      cur = next;
+      continue;
+    }
+    if (cur) lines.push(cur);
+    if (font.widthOfTextAtSize(word, size) <= max) {
+      cur = word;
+      continue;
+    }
+    let chunk = word;
+    while (chunk.length) {
+      let i = chunk.length;
+      while (i > 1 && font.widthOfTextAtSize(chunk.slice(0, i), size) > max) i -= 1;
+      lines.push(chunk.slice(0, i));
+      chunk = chunk.slice(i);
+    }
+    cur = "";
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+function dash(page: PDFPage, y: number) {
+  page.drawLine({
+    start: { x: SLIP_M, y },
+    end: { x: SLIP_W - SLIP_M, y },
+    thickness: 0.6,
+    color: INK,
+    dashArray: [2.5, 1.8],
+  });
+}
+
+function qtyLine(quantity: number, unit: string, price: number) {
+  const shown = Number.isInteger(quantity) ? String(quantity) : String(money(quantity));
+  return `${shown}${unit ? ` ${unit}` : ""} x ${rs(price)}`;
+}
+
+export async function buildReceiptPdf(
+  inv: Invoice & { items: InvoiceItem[]; payments: Payment[] },
+  signaturePng?: Buffer | null
+) {
+  const inner = SLIP_W - SLIP_M * 2;
+  const s = shop();
+  const due = money(Math.max(0, inv.total - inv.amountPaid));
+  const payments = inv.payments.filter((p) => !p.reversedAt);
+
+  let h = 88;
+  h += 22;
+  h += 16;
+  if (inv.customerShop && inv.customerShop !== inv.customerName) h += 12;
+  if (inv.customerPhone) h += 12;
+  if (inv.notes) h += 14;
+  h += 16;
+  h += inv.items.length * 42;
+  h += 40;
+  if (inv.amountPaid > 0) h += 14;
+  if (due > 0 && inv.status === "credit") h += 14;
+  h += payments.length * 12;
+  if (signaturePng && signaturePng.length > 80) h += 62;
+  h += 36;
+  const pageH = Math.max(h, 220);
+
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([SLIP_W, pageH]);
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const right = SLIP_W - SLIP_M;
+  let y = pageH - 16;
+
+  const center = (text: string, size: number, useBold = false) => {
+    const f = useBold ? bold : font;
+    const w = f.widthOfTextAtSize(text, size);
+    page.drawText(text, { x: Math.max(SLIP_M, (SLIP_W - w) / 2), y, size, font: f, color: INK });
+  };
+
+  center(clip(bold, s.name || "Meraki Edge Band", 11, inner), 11, true);
+  y -= 12;
+  if (s.tagline) {
+    center(clip(font, s.tagline, 7, inner), 7);
+    y -= 10;
+  }
+  if (s.address) {
+    for (const line of wrapLines(font, s.address, 7, inner).slice(0, 2)) {
+      center(line, 7);
+      y -= 9;
+    }
+  }
+  if (s.phone) {
+    center(s.phone, 7);
+    y -= 9;
+  }
+  if (s.gstin) {
+    center(`GSTIN ${s.gstin}`, 7);
+    y -= 9;
+  }
+
+  y -= 4;
+  dash(page, y);
+  y -= 12;
+  page.drawText(inv.number, { x: SLIP_M, y, size: 8, font: bold, color: INK });
+  drawRight(page, whenIst(inv.createdAt), right, y, 7, font, MUTED);
+  y -= 14;
+  for (const line of wrapLines(bold, inv.customerName, 10, inner)) {
+    page.drawText(line, { x: SLIP_M, y, size: 10, font: bold, color: INK });
+    y -= 12;
+  }
+  if (inv.customerShop && inv.customerShop !== inv.customerName) {
+    page.drawText(clip(font, inv.customerShop, 8, inner), { x: SLIP_M, y, size: 8, font, color: INK });
+    y -= 11;
+  }
+  if (inv.customerPhone) {
+    page.drawText(inv.customerPhone, { x: SLIP_M, y, size: 8, font, color: INK });
+    y -= 11;
+  }
+  if (inv.notes) {
+    page.drawText(clip(font, inv.notes, 8, inner), { x: SLIP_M, y, size: 8, font, color: MUTED });
+    y -= 11;
+  }
+
+  y -= 2;
+  dash(page, y);
+  y -= 12;
+  page.drawText("Item", { x: SLIP_M, y, size: 8, font: bold, color: INK });
+  drawRight(page, "Amt", right, y, 8, bold);
+  y -= 6;
+  dash(page, y);
+  y -= 12;
+
+  for (const it of inv.items) {
+    const nameLines = wrapLines(bold, it.name, 9, inner - 56);
+    page.drawText(nameLines[0] || "-", { x: SLIP_M, y, size: 9, font: bold, color: INK });
+    drawRight(page, rs(it.lineTotal), right, y, 8, font);
+    y -= 10;
+    for (const line of nameLines.slice(1)) {
+      page.drawText(line, { x: SLIP_M, y, size: 9, font: bold, color: INK });
+      y -= 10;
+    }
+    page.drawText(clip(font, qtyLine(it.quantity, it.unit, it.unitPrice), 7, inner), {
+      x: SLIP_M,
+      y,
+      size: 7,
+      font,
+      color: MUTED,
+    });
+    y -= 13;
+  }
+
+  dash(page, y);
+  y -= 13;
+  page.drawText("TOTAL", { x: SLIP_M, y, size: 10, font: bold, color: INK });
+  drawRight(page, rs(inv.total), right, y, 10, bold);
+  y -= 13;
+  if (inv.amountPaid > 0) {
+    page.drawText("Received", { x: SLIP_M, y, size: 8, font, color: MUTED });
+    drawRight(page, rs(inv.amountPaid), right, y, 8, font, MUTED);
+    y -= 12;
+  }
+  if (due > 0 && inv.status === "credit") {
+    page.drawText("Due", { x: SLIP_M, y, size: 9, font: bold, color: DUE });
+    drawRight(page, rs(due), right, y, 9, bold, DUE);
+    y -= 12;
+  }
+
+  for (const p of payments) {
+    page.drawText(clip(font, `${paymentLineLabel(p.kind, p.method)} ${rs(p.amount)}`, 7, inner), {
+      x: SLIP_M,
+      y,
+      size: 7,
+      font,
+      color: MUTED,
+    });
+    y -= 11;
+  }
+
+  if (signaturePng && signaturePng.length > 80) {
+    y -= 4;
+    dash(page, y);
+    y -= 12;
+    page.drawText("Customer sign", { x: SLIP_M, y, size: 7, font, color: MUTED });
+    y -= 6;
+    try {
+      const img = await pdf.embedPng(signaturePng);
+      const maxW = inner;
+      const maxH = 44;
+      const scale = Math.min(maxW / img.width, maxH / img.height);
+      const w = img.width * scale;
+      const hImg = img.height * scale;
+      y -= hImg;
+      page.drawImage(img, { x: SLIP_M, y, width: w, height: hImg });
+      y -= 6;
+    } catch {
+      y -= 10;
+    }
+  }
+
+  y -= 6;
+  center(statusLabel(inv.status), 7);
+  y -= 11;
+  center("Thank you", 8, true);
+
+  return Buffer.from(await pdf.save());
+}

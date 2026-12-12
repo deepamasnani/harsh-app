@@ -18,7 +18,7 @@ export default function InvoicePrint() {
   const { user } = useAuth();
   const [inv, setInv] = useState<any>(null);
   const [err, setErr] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState("");
 
   useEffect(() => {
     api(`/api/invoices/${id}`).then(setInv).catch((e) => setErr(e.message));
@@ -42,18 +42,29 @@ export default function InvoicePrint() {
         <div className="flex gap-2">
           <button
             type="button"
-            onClick={() => {
+            onClick={async () => {
               setErr("");
-              window.print();
+              setSaving("slip");
+              try {
+                await saveOrShareFile(
+                  inv.slip_pdf_url || `${inv.pdf_url}?slip=1`,
+                  `${inv.number}-80mm.pdf`,
+                  "application/pdf"
+                );
+              } catch (e: any) {
+                setErr(e.message || "Could not save the 80mm bill");
+              } finally {
+                setSaving("");
+              }
             }}
             className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold"
           >
-            Print 80mm
+            {saving === "slip" ? "Preparing…" : "Print 80mm"}
           </button>
           <button
             onClick={async () => {
               setErr("");
-              setSaving(true);
+              setSaving("a4");
               try {
                 if (inv.pdf_url) {
                   await saveOrShareFile(inv.pdf_url, `${inv.number}.pdf`, "application/pdf");
@@ -67,12 +78,12 @@ export default function InvoicePrint() {
                   setErr(e.message || "Could not save the bill");
                 }
               } finally {
-                setSaving(false);
+                setSaving("");
               }
             }}
             className="rounded-xl bg-brass-600 text-white px-4 py-2 text-sm font-semibold"
           >
-            {saving ? "Preparing…" : "Save / Print"}
+            {saving === "a4" ? "Preparing…" : "Save / Print"}
           </button>
         </div>
         </div>
