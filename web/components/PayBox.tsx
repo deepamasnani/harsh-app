@@ -3,9 +3,12 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { inr } from "@/lib/utils";
+import PayMethodToggle from "./PayMethodToggle";
+import { PayMethod } from "@/lib/pay-method";
 
 export default function PayBox({ invoice, onPaid }: { invoice: any; onPaid?: () => void }) {
   const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState<PayMethod>("cash");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const due = Number(invoice.balance || 0);
@@ -24,7 +27,7 @@ export default function PayBox({ invoice, onPaid }: { invoice: any; onPaid?: () 
     }
     setBusy(true);
     try {
-      await api(`/api/invoices/${invoice.id}/pay`, { method: "POST", body: { amount: n } });
+      await api(`/api/invoices/${invoice.id}/pay`, { method: "POST", body: { amount: n, method } });
       setAmount("");
       onPaid?.();
     } catch (ex: any) {
@@ -39,6 +42,7 @@ export default function PayBox({ invoice, onPaid }: { invoice: any; onPaid?: () 
   return (
     <form onSubmit={submit} className="mt-3">
       <p className="text-xs text-stone-500 mb-1">Due {inr(due)} — any amount is fine</p>
+      <PayMethodToggle value={method} onChange={setMethod} />
       <div className="flex gap-2">
         <input
           inputMode="decimal"

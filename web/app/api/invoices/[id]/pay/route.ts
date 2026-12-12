@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { requireAdmin, jsonError } from "@/lib/auth";
 import { invoiceInclude, invoiceOut } from "@/lib/invoices";
 import { money } from "@/lib/money";
+import { payMethod } from "@/lib/pay-method";
 import { archiveInvoice } from "@/lib/archive";
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -26,7 +27,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       amountPaid: settled ? money(inv.total) : paid,
       status: settled ? "settled" : "credit",
       settledAt: settled ? new Date() : inv.settledAt,
-      payments: { create: { amount, kind: "settlement", note: String(body.note || "") } },
+      payments: {
+        create: {
+          amount,
+          kind: "settlement",
+          method: payMethod(body.method),
+          note: String(body.note || ""),
+        },
+      },
     },
     include: invoiceInclude,
   });

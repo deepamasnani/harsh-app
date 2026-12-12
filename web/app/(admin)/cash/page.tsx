@@ -9,20 +9,24 @@ type Receipt = {
   id: number;
   amount: number;
   kind: string;
+  method?: string;
   created_at: string;
   invoice_id: number;
   invoice_number: string;
   customer_name: string;
 };
 
-type DayRow = { date: string; label: string; total: number; count: number };
+type DayRow = { date: string; label: string; total: number; upi?: number; count: number };
 
 type CashData = {
   date: string;
   date_label: string;
   total: number;
   count: number;
+  upi_total: number;
+  upi_count: number;
   receipts: Receipt[];
+  upi_receipts: Receipt[];
   days: DayRow[];
 };
 
@@ -48,7 +52,7 @@ export default function CashReceivedPage() {
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">Cash received</h1>
       <p className="text-slate-500 text-sm mt-1 mb-4">
-        Cash receipts only. Credit bills are not included until cash is collected.
+        Cash and UPI are counted separately. Credit is not included until money is collected.
       </p>
 
       <label className="text-xs font-medium text-slate-500">Date</label>
@@ -59,12 +63,21 @@ export default function CashReceivedPage() {
         className="mt-1 mb-4 w-full rounded-2xl border border-slate-200 bg-white px-3 py-3 outline-none"
       />
 
-      <div className="rounded-3xl bg-white border border-slate-200 p-4">
-        <p className="text-xs text-slate-500">{data.date_label}</p>
-        <p className="text-2xl font-semibold mt-1 tracking-tight">{inr(data.total)}</p>
-        <p className="text-sm text-slate-500 mt-1">
-          {data.count} {data.count === 1 ? "cash receipt" : "cash receipts"}
-        </p>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-3xl bg-white border border-slate-200 p-4">
+          <p className="text-xs text-slate-500">Cash · {data.date_label}</p>
+          <p className="text-2xl font-semibold mt-1 tracking-tight">{inr(data.total)}</p>
+          <p className="text-sm text-slate-500 mt-1">
+            {data.count} {data.count === 1 ? "receipt" : "receipts"}
+          </p>
+        </div>
+        <div className="rounded-3xl bg-white border border-slate-200 p-4">
+          <p className="text-xs text-slate-500">UPI · {data.date_label}</p>
+          <p className="text-2xl font-semibold mt-1 tracking-tight">{inr(data.upi_total || 0)}</p>
+          <p className="text-sm text-slate-500 mt-1">
+            {data.upi_count || 0} {(data.upi_count || 0) === 1 ? "receipt" : "receipts"}
+          </p>
+        </div>
       </div>
 
       <h2 className="text-sm font-semibold mt-6 mb-2">By day</h2>
@@ -84,7 +97,10 @@ export default function CashReceivedPage() {
                 {d.count} {d.count === 1 ? "receipt" : "receipts"}
               </span>
             </span>
-            <span className="font-semibold tabular-nums">{inr(d.total)}</span>
+            <span className="text-right">
+              <span className="font-semibold tabular-nums">{inr(d.total)}</span>
+              {d.upi ? <span className="block text-xs text-slate-500">UPI {inr(d.upi)}</span> : null}
+            </span>
           </button>
         ))}
         {!data.days.length && <p className="px-4 py-3 text-sm text-slate-500">No cash receipts yet.</p>}
@@ -102,7 +118,7 @@ export default function CashReceivedPage() {
               <div className="min-w-0">
                 <p className="font-medium leading-snug">{r.customer_name}</p>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  {r.invoice_number} · {r.kind === "delivery" ? "On delivery" : "Collected"} · {when(r.created_at)}
+                  {r.invoice_number} · Cash · {r.kind === "delivery" ? "On delivery" : "Collected"} · {when(r.created_at)}
                 </p>
               </div>
               <p className="font-semibold shrink-0 tabular-nums">{inr(r.amount)}</p>
@@ -111,6 +127,30 @@ export default function CashReceivedPage() {
         ))}
         {!data.receipts.length && (
           <p className="text-slate-500 text-sm">No cash received on this date.</p>
+        )}
+      </div>
+
+      <h2 className="text-sm font-semibold mt-6 mb-2">UPI on {data.date_label}</h2>
+      <div className="space-y-2">
+        {(data.upi_receipts || []).map((r) => (
+          <Link
+            key={r.id}
+            href={`/print/${r.invoice_id}`}
+            className="block rounded-2xl bg-white border border-slate-200 px-4 py-3"
+          >
+            <div className="flex justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-medium leading-snug">{r.customer_name}</p>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {r.invoice_number} · UPI · {r.kind === "delivery" ? "On delivery" : "Collected"} · {when(r.created_at)}
+                </p>
+              </div>
+              <p className="font-semibold shrink-0 tabular-nums">{inr(r.amount)}</p>
+            </div>
+          </Link>
+        ))}
+        {!(data.upi_receipts || []).length && (
+          <p className="text-slate-500 text-sm">No UPI received on this date.</p>
         )}
       </div>
     </div>

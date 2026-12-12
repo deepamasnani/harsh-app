@@ -33,14 +33,16 @@ export async function GET() {
         month_returns: unknown;
         today_cash: unknown;
         yesterday_cash: unknown;
+        today_upi: unknown;
       }[]
     >`
       SELECT
         (SELECT COUNT(*) FROM "Invoice" WHERE "createdAt" >= ${start} AND status <> 'cancelled') AS today_bills,
         (SELECT COALESCE(SUM(total), 0) FROM "Invoice" WHERE "createdAt" >= ${start} AND status <> 'cancelled') AS today_amount,
         (SELECT COALESCE(SUM(amount), 0) FROM "StockReturn" WHERE "createdAt" >= ${start}) AS today_returns,
-        (SELECT COALESCE(SUM(amount), 0) FROM "Payment" WHERE "reversedAt" IS NULL AND kind IN ('delivery', 'settlement') AND "createdAt" >= ${start}) AS today_cash,
-        (SELECT COALESCE(SUM(amount), 0) FROM "Payment" WHERE "reversedAt" IS NULL AND kind IN ('delivery', 'settlement') AND "createdAt" >= ${yesterdayStart} AND "createdAt" < ${start}) AS yesterday_cash,
+        (SELECT COALESCE(SUM(amount), 0) FROM "Payment" WHERE "reversedAt" IS NULL AND kind IN ('delivery', 'settlement') AND COALESCE(method, 'cash') = 'cash' AND "createdAt" >= ${start}) AS today_cash,
+        (SELECT COALESCE(SUM(amount), 0) FROM "Payment" WHERE "reversedAt" IS NULL AND kind IN ('delivery', 'settlement') AND COALESCE(method, 'cash') = 'cash' AND "createdAt" >= ${yesterdayStart} AND "createdAt" < ${start}) AS yesterday_cash,
+        (SELECT COALESCE(SUM(amount), 0) FROM "Payment" WHERE "reversedAt" IS NULL AND kind IN ('delivery', 'settlement') AND method = 'upi' AND "createdAt" >= ${start}) AS today_upi,
         (SELECT COUNT(*) FROM "Invoice" WHERE status = 'pending') AS pending_deliveries,
         (SELECT COALESCE(SUM(total), 0) FROM "Invoice" WHERE status = 'pending') AS pending_amount,
         (SELECT COUNT(*) FROM "Invoice" WHERE status = 'credit') AS credit_count,
@@ -78,6 +80,7 @@ export async function GET() {
     today_amount: money(n(row.today_amount) - n(row.today_returns)),
     today_cash: money(n(row.today_cash)),
     yesterday_cash: money(n(row.yesterday_cash)),
+    today_upi: money(n(row.today_upi)),
     pending_deliveries: n(row.pending_deliveries),
     pending_amount: money(n(row.pending_amount)),
     credit_count: n(row.credit_count),

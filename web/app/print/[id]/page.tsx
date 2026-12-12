@@ -184,7 +184,8 @@ export default function InvoicePrint() {
               <div className="mb-2 text-left">
                 {inv.payments.map((p) => (
                   <p key={p.id}>
-                    {p.kind === "delivery" ? "On delivery" : "Part payment"} {inr(p.amount)}
+                    {p.kind === "delivery" ? "On delivery" : "Part payment"}
+                    {p.method === "upi" ? " · UPI" : " · Cash"} {inr(p.amount)}
                   </p>
                 ))}
               </div>
@@ -260,7 +261,8 @@ export default function InvoicePrint() {
           <div className="mt-1 text-[10px]">
             {inv.payments.map((p) => (
               <p key={p.id}>
-                {p.kind === "delivery" ? "On delivery" : p.kind === "return" ? "Return" : "Collected"} {inr(p.amount)}
+                {p.kind === "delivery" ? "On delivery" : p.kind === "return" ? "Return" : "Collected"}
+                {p.kind !== "return" ? (p.method === "upi" ? " · UPI" : " · Cash") : ""} {inr(p.amount)}
               </p>
             ))}
           </div>

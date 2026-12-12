@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAdmin, jsonError } from "@/lib/auth";
 import { customerKey, money } from "@/lib/money";
+import { payMethod } from "@/lib/pay-method";
 import { archiveInvoice } from "@/lib/archive";
 
 export const preferredRegion = ["sin1"];
@@ -16,6 +17,7 @@ export async function POST(req: Request) {
   const amount = money(body.amount);
   if (amount <= 0) return jsonError("Enter an amount greater than 0");
   const note = String(body.note || "Overall settlement").trim() || "Overall settlement";
+  const method = payMethod(body.method);
 
   const creditRows = await prisma.invoice.findMany({
     where: { status: "credit" },
@@ -44,7 +46,7 @@ export async function POST(req: Request) {
           amountPaid: settled ? money(inv.total) : paid,
           status: settled ? "settled" : "credit",
           settledAt: settled ? new Date() : inv.settledAt,
-          payments: { create: { amount: take, kind: "settlement", note } },
+          payments: { create: { amount: take, kind: "settlement", method, note } },
         },
       });
       touched.push(inv.id);

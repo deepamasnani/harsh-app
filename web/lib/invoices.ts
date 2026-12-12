@@ -36,6 +36,7 @@ export function invoiceOut(inv: Inv, withItems = true) {
         id: p.id,
         amount: money(p.amount),
         kind: p.kind,
+        method: p.method || "cash",
         note: p.note,
         created_at: p.createdAt.toISOString(),
       })),

@@ -36,7 +36,7 @@ export default function BillActions({
     if (!lastCash) return;
     if (
       !confirm(
-        `Undo cash received of ${inr(lastCash.amount)} on ${invoice.number}? The bill will go back to unpaid/credit if anything is still due.`
+        `Undo ${lastCash.method === "upi" ? "UPI" : "cash"} received of ${inr(lastCash.amount)} on ${invoice.number}? The bill will go back to unpaid/credit if anything is still due.`
       )
     ) {
       return;
@@ -106,7 +106,7 @@ export default function BillActions({
         )}
         {canUndo && (
           <button type="button" disabled={Boolean(busy)} onClick={undoCash} className="text-stone-600 disabled:opacity-50">
-            {busy === "unpay" ? "Undoing…" : "Undo cash"}
+            {busy === "unpay" ? "Undoing…" : lastCash?.method === "upi" ? "Undo UPI" : "Undo cash"}
           </button>
         )}
         {canCancel && (

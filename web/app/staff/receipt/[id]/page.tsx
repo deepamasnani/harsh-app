@@ -17,6 +17,7 @@ export default function ReceiptDetail() {
   const [mode, setMode] = useState<any>(null);
   const [sig, setSig] = useState<any>(null);
   const [cashNow, setCashNow] = useState("");
+  const [method, setMethod] = useState("cash");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -36,7 +37,7 @@ export default function ReceiptDetail() {
   const cash = Number(cashNow) || 0;
   const creditDue = inv ? Math.max(0, Number(inv.total) - cash) : 0;
 
-  async function deliver(payment) {
+  async function deliver(payment, payMethod = "cash") {
     setErr("");
     const part = payment === "credit" ? cash : Number(inv.total);
     if (payment === "credit" && creditDue > 0 && !sig) {
@@ -55,6 +56,7 @@ export default function ReceiptDetail() {
           payment: creditDue <= 0 ? "paid" : payment,
           signature: payment === "credit" && creditDue > 0 ? sig : null,
           amount_paid: part,
+          method: payMethod,
         },
       });
       setInv(next);
@@ -110,7 +112,7 @@ export default function ReceiptDetail() {
         <ul className="mt-3 text-sm text-stone-600 space-y-1">
           {inv.payments.map((p) => (
             <li key={p.id}>
-              {p.kind === "delivery" ? "On delivery" : "Later"} · {inr(p.amount)}
+              {p.kind === "delivery" ? "On delivery" : "Later"} · {p.method === "upi" ? "UPI" : "Cash"} · {inr(p.amount)}
             </li>
           ))}
         </ul>
@@ -126,11 +128,18 @@ export default function ReceiptDetail() {
       {pending && mode === null && (
         <div className="mt-6 space-y-3">
           <button
-            onClick={() => deliver("paid")}
+            onClick={() => deliver("paid", "cash")}
             disabled={busy}
             className="w-full rounded-2xl bg-emerald-700 text-white py-4 text-lg font-semibold disabled:opacity-60"
           >
             {busy ? "Saving…" : "Collected full cash"}
+          </button>
+          <button
+            onClick={() => deliver("paid", "upi")}
+            disabled={busy}
+            className="w-full rounded-2xl bg-sky-700 text-white py-4 text-lg font-semibold disabled:opacity-60"
+          >
+            {busy ? "Saving…" : "Collected full UPI"}
           </button>
           <button
             onClick={() => setMode("credit")}
@@ -151,8 +160,24 @@ export default function ReceiptDetail() {
           </div>
           <div className="px-4 flex-1 flex flex-col min-h-0 overflow-y-auto">
             <h2 className="font-display text-2xl">Part payment</h2>
-            <p className="text-stone-600 text-sm mt-1">Bill {inr(inv.total)}. Enter cash taken now — the rest is credit.</p>
-            <label className="block mt-3 text-xs text-stone-500">Cash collected now</label>
+            <p className="text-stone-600 text-sm mt-1">Bill {inr(inv.total)}. Enter amount taken now — the rest is credit.</p>
+            <div className="flex gap-1 mt-3">
+              <button
+                type="button"
+                onClick={() => setMethod("cash")}
+                className={`flex-1 rounded-xl py-2 text-sm font-semibold ${method === "cash" ? "bg-ink text-white" : "bg-white border border-stone-300"}`}
+              >
+                Cash
+              </button>
+              <button
+                type="button"
+                onClick={() => setMethod("upi")}
+                className={`flex-1 rounded-xl py-2 text-sm font-semibold ${method === "upi" ? "bg-ink text-white" : "bg-white border border-stone-300"}`}
+              >
+                UPI
+              </button>
+            </div>
+            <label className="block mt-3 text-xs text-stone-500">{method === "upi" ? "UPI collected now" : "Cash collected now"}</label>
             <input
               inputMode="decimal"
               value={cashNow}
@@ -173,7 +198,7 @@ export default function ReceiptDetail() {
             )}
             {err && <p className="text-red-700 text-sm mt-2">{err}</p>}
             <button
-              onClick={() => deliver("credit")}
+              onClick={() => deliver("credit", method)}
               disabled={busy || (creditDue > 0 && !sig)}
               className="mt-4 mb-4 w-full rounded-2xl bg-brass-600 text-white py-4 text-lg font-semibold disabled:opacity-50"
             >

@@ -104,6 +104,7 @@ model Payment {
   invoice    Invoice   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   amount     Float
   kind       String
+  method     String    @default("cash")
   note       String    @default("")
   createdAt  DateTime  @default(now())
   reversedAt DateTime?

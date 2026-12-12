@@ -189,7 +189,8 @@ export async function buildInvoicePdf(
   const payX = 320;
   for (const p of inv.payments.filter((pay) => !pay.reversedAt)) {
     const kind = p.kind === "delivery" ? "On delivery" : p.kind === "return" ? "Return" : "Part payment";
-    page.drawText(`${kind}  ${rs(p.amount)}`, { x: payX, y: fy, size: 9, font, color: MUTED });
+    const via = p.kind === "return" ? "" : p.method === "upi" ? " · UPI" : " · Cash";
+    page.drawText(`${kind}${via}  ${rs(p.amount)}`, { x: payX, y: fy, size: 9, font, color: MUTED });
     fy -= 12;
   }
   if (inv.deliveredAt) {

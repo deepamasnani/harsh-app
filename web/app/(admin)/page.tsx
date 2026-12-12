@@ -30,7 +30,7 @@ export default function Dashboard() {
         <p className="text-xs text-slate-500">Cash received today</p>
         <p className="text-2xl font-semibold mt-2 tracking-tight">{inr(data.today_cash)}</p>
         <p className="text-sm text-slate-500 mt-1">
-          Yesterday {inr(data.yesterday_cash)} · Daily cash report
+          UPI today {inr(data.today_upi)} · Yesterday cash {inr(data.yesterday_cash)}
         </p>
       </Link>
       <div className="grid grid-cols-2 gap-3">

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { inr } from "@/lib/utils";
+import PayMethodToggle from "./PayMethodToggle";
+import { PayMethod } from "@/lib/pay-method";
 
 export default function SettleAllBox({
   customerKey,
@@ -14,6 +16,7 @@ export default function SettleAllBox({
   onPaid?: () => void;
 }) {
   const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState<PayMethod>("cash");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
@@ -31,7 +34,7 @@ export default function SettleAllBox({
     try {
       await api("/api/credits/settle", {
         method: "POST",
-        body: { customer_key: customerKey, amount: n, note: "Overall settlement" },
+        body: { customer_key: customerKey, amount: n, note: "Overall settlement", method },
       });
       setAmount("");
       onPaid?.();
@@ -51,6 +54,9 @@ export default function SettleAllBox({
         Collect one amount against this shop. Oldest credit bills are cleared first.
       </p>
       <p className="text-orange-900 font-semibold mt-2">Total due {inr(outstanding)}</p>
+      <div className="mt-3">
+        <PayMethodToggle value={method} onChange={setMethod} />
+      </div>
       <div className="flex gap-2 mt-3">
         <input
           inputMode="decimal"
