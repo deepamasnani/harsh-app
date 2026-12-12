@@ -40,6 +40,16 @@ export default function InvoicePrint() {
         </Link>
         <div className="flex gap-2">
           <button
+            type="button"
+            onClick={() => {
+              setErr("");
+              window.print();
+            }}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold"
+          >
+            Print 80mm
+          </button>
+          <button
             onClick={async () => {
               setErr("");
               setSaving(true);
@@ -184,6 +194,90 @@ export default function InvoicePrint() {
             <p className="mt-3">Goods once sold are subject to shop terms.</p>
           </div>
         </section>
+      </article>
+
+      <article className="receipt-slip hidden px-1 py-2 text-ink">
+        <header className="text-center">
+          <p className="font-bold text-base leading-tight">{shop.name}</p>
+          {shop.tagline && <p className="text-[10px] mt-0.5">{shop.tagline}</p>}
+          {shop.address && <p className="text-[10px] mt-0.5">{shop.address}</p>}
+          {shop.phone && <p className="text-[10px]">{shop.phone}</p>}
+          {shop.gstin && <p className="text-[10px]">GSTIN {shop.gstin}</p>}
+        </header>
+        <p className="border-t border-dashed border-black mt-2 pt-1 text-[11px]">
+          {inv.number}
+          <span className="float-right">{when(inv.created_at)}</span>
+        </p>
+        <p className="font-semibold leading-snug mt-1">{inv.customer_name}</p>
+        {inv.customer_shop && inv.customer_shop !== inv.customer_name && (
+          <p className="text-[11px]">{inv.customer_shop}</p>
+        )}
+        {inv.customer_phone && <p className="text-[11px]">{inv.customer_phone}</p>}
+        {inv.notes && <p className="text-[11px] mt-1">{inv.notes}</p>}
+
+        <table className="w-full mt-2 text-[11px]">
+          <thead>
+            <tr className="border-y border-dashed border-black">
+              <th className="py-1 text-left font-semibold">Item</th>
+              <th className="py-1 text-right font-semibold">Amt</th>
+            </tr>
+          </thead>
+          <tbody>
+            {inv.items?.map((it) => (
+              <tr key={it.id}>
+                <td className="py-1 pr-2 align-top">
+                  <span className="font-medium">{it.name}</span>
+                  <span className="block text-[10px]">
+                    {qty(it.quantity, it.unit)} × {inr(it.unit_price)}
+                  </span>
+                </td>
+                <td className="py-1 text-right align-top whitespace-nowrap">{inr(it.line_total)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <div className="border-t border-dashed border-black mt-1 pt-1 text-[12px]">
+          <p className="flex justify-between font-bold">
+            <span>TOTAL</span>
+            <span>{inr(inv.total)}</span>
+          </p>
+          {inv.amount_paid > 0 && (
+            <p className="flex justify-between">
+              <span>Received</span>
+              <span>{inr(inv.amount_paid)}</span>
+            </p>
+          )}
+          {inv.balance > 0 && inv.status === "credit" && (
+            <p className="flex justify-between font-bold">
+              <span>Due</span>
+              <span>{inr(inv.balance)}</span>
+            </p>
+          )}
+        </div>
+
+        {inv.payments?.length > 0 && (
+          <div className="mt-1 text-[10px]">
+            {inv.payments.map((p) => (
+              <p key={p.id}>
+                {p.kind === "delivery" ? "On delivery" : p.kind === "return" ? "Return" : "Collected"} {inr(p.amount)}
+              </p>
+            ))}
+          </div>
+        )}
+
+        {inv.signature_url && (
+          <div className="mt-2 border-t border-dashed border-black pt-1">
+            <p className="text-[10px]">Customer sign</p>
+            <AuthImg src={inv.signature_url} alt="Signature" className="h-12 object-contain mt-1" />
+          </div>
+        )}
+
+        <p className="text-center text-[10px] mt-2">
+          {inv.status === "pending" ? "With staff" : inv.status}
+          {inv.delivered_at ? ` · ${when(inv.delivered_at)}` : ""}
+        </p>
+        <p className="text-center text-[10px] mt-1">Thank you</p>
       </article>
     </div>
   );

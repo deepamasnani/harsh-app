@@ -70,11 +70,39 @@ html.kb-open .cart-dock {
 }
 
 @media print {
-  body {
-    background: white !important;
-    padding: 0;
+  @page {
+    size: 80mm auto;
+    margin: 2mm;
   }
-  .no-print {
+
+  html,
+  body {
+    width: 76mm;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .no-print,
+  .print-sheet {
     display: none !important;
+  }
+
+  .receipt-slip {
+    display: block !important;
+    width: 72mm;
+    margin: 0;
+    padding: 0;
+    color: #000;
+    font-size: 12px;
+    line-height: 1.25;
+    font-family: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
+  }
+
+  .receipt-slip img {
+    max-height: 48px;
+    width: auto;
+    filter: grayscale(1);
   }
 }
