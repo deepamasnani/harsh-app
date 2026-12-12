@@ -9,8 +9,6 @@ import SignaturePad from "@/components/SignaturePad";
 import StatusBadge from "@/components/StatusBadge";
 import AuthImg from "@/components/AuthImg";
 import { inr, qty } from "@/lib/utils";
-import { toWaNumber } from "@/lib/phone";
-import { openWhatsAppBill, whatsappBillUrl } from "@/lib/whatsapp";
 
 export default function ReceiptDetail() {
   const { id } = useParams();
@@ -20,7 +18,6 @@ export default function ReceiptDetail() {
   const [sig, setSig] = useState<any>(null);
   const [cashNow, setCashNow] = useState("");
   const [method, setMethod] = useState("cash");
-  const [waPhone, setWaPhone] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -37,20 +34,10 @@ export default function ReceiptDetail() {
     return () => document.body.classList.remove("signing");
   }, [mode]);
 
-  useEffect(() => {
-    if (inv?.customer_phone) setWaPhone((cur) => cur || inv.customer_phone);
-  }, [inv?.customer_phone]);
-
   const wallet = Number(inv?.advance_balance) || 0;
   const afterAdvance = inv ? Math.max(0, Number(inv.total) - wallet) : 0;
   const cash = Number(cashNow) || 0;
   const creditDue = Math.max(0, afterAdvance - cash);
-
-  function sendBillOnWhatsApp(bill) {
-    const url = whatsappBillUrl(bill.customer_phone || waPhone, bill);
-    if (!url) return false;
-    return openWhatsAppBill(url);
-  }
 
   async function deliver(payment, payMethod = "cash") {
     setErr("");
@@ -63,13 +50,6 @@ export default function ReceiptDetail() {
       setErr("Part payment cannot be more than the bill");
       return;
     }
-    const phone = waPhone.trim() || inv.customer_phone || "";
-    const wantWhatsApp = payment === "credit" && creditDue > 0;
-    if (wantWhatsApp && !toWaNumber(phone)) {
-      setErr("Enter the party's WhatsApp number to send this signed bill");
-      return;
-    }
-    const popup = wantWhatsApp || toWaNumber(phone) ? window.open("about:blank", "wa-bill") : null;
     setBusy(true);
     try {
       const next = await api(`/api/invoices/${id}/deliver`, {
@@ -79,21 +59,12 @@ export default function ReceiptDetail() {
           signature: payment === "credit" && creditDue > 0 ? sig : null,
           amount_paid: part,
           method: payMethod,
-          phone,
         },
       });
       setInv(next);
       setMode(null);
-      const wa = whatsappBillUrl(next.customer_phone || phone, next);
-      if (wa) {
-        if (popup && !popup.closed) popup.location.replace(wa);
-        else window.location.assign(wa);
-      } else {
-        popup?.close();
-      }
       nav.push(next.customer_key ? `/staff/customer/${encodeURIComponent(next.customer_key)}` : "/staff");
     } catch (ex) {
-      popup?.close();
       setErr(ex.message);
     } finally {
       setBusy(false);
@@ -245,15 +216,6 @@ export default function ReceiptDetail() {
               <>
                 <p className="text-sm text-stone-600 mt-4 mb-2">Hand the phone to the customer for the remaining amount.</p>
                 <SignaturePad onChange={setSig} />
-                <label className="block mt-4 text-xs text-stone-500">WhatsApp number</label>
-                <input
-                  inputMode="tel"
-                  value={waPhone}
-                  onChange={(e) => setWaPhone(e.target.value)}
-                  placeholder="10-digit mobile"
-                  className="w-full rounded-xl border-2 border-ink bg-white px-3 py-3 outline-none mt-1"
-                />
-                <p className="text-xs text-stone-500 mt-1">After they sign, this bill opens on their WhatsApp.</p>
               </>
             ) : (
               <p className="text-sm text-emerald-800 mt-4">That covers the whole bill — no signature needed.</p>
@@ -264,27 +226,16 @@ export default function ReceiptDetail() {
               disabled={busy || (creditDue > 0 && !sig)}
               className="mt-4 mb-4 w-full rounded-2xl bg-brass-600 text-white py-4 text-lg font-semibold disabled:opacity-50"
             >
-              {busy ? "Saving…" : creditDue > 0 ? "Save & send WhatsApp" : "Save as paid"}
+              {busy ? "Saving…" : creditDue > 0 ? "Save as credit" : "Save as paid"}
             </button>
           </div>
         </div>
       )}
 
       {!pending && (
-        <div className="mt-6 space-y-3">
-          {whatsappBillUrl(inv.customer_phone || waPhone, inv) ? (
-            <button
-              type="button"
-              onClick={() => sendBillOnWhatsApp(inv)}
-              className="w-full rounded-2xl bg-emerald-700 text-white py-4 text-lg font-semibold"
-            >
-              Send bill on WhatsApp
-            </button>
-          ) : null}
-          <Link href={`/print/${inv.id}`} className="block text-center underline">
-            Open printable copy
-          </Link>
-        </div>
+        <Link href={`/print/${inv.id}`} className="mt-6 block text-center underline">
+          Open printable copy
+        </Link>
       )}
     </div>
   );

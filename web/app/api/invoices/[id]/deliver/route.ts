@@ -6,7 +6,6 @@ import { invoiceInclude, invoiceOut } from "@/lib/invoices";
 import { money } from "@/lib/money";
 import { deliveryNote, payMethod } from "@/lib/pay-method";
 import { archiveInvoice, pngFromDataUrl } from "@/lib/archive";
-import { digitsOnly } from "@/lib/phone";
 
 export const maxDuration = 60;
 
@@ -70,14 +69,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       }
     }
 
-    const phone = digitsOnly(body.phone);
-    if (phone && inv.customerId) {
-      await tx.customer.update({
-        where: { id: inv.customerId },
-        data: { phone },
-      });
-    }
-
     return tx.invoice.update({
       where: { id: inv.id },
       data: {
@@ -85,7 +76,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         amountPaid: fullyPaid ? money(inv.total) : paid,
         deliveredAt: new Date(),
         signaturePath: fullyPaid ? inv.signaturePath : `${inv.number}.png`,
-        customerPhone: phone || inv.customerPhone,
         payments: payments.length ? { create: payments } : undefined,
       },
       include: invoiceInclude,

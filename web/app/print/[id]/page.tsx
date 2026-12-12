@@ -11,7 +11,6 @@ import AuthImg from "@/components/AuthImg";
 import BillActions from "@/components/BillActions";
 import { saveOrShareFile } from "@/lib/share-file";
 import { paymentLineLabel } from "@/lib/pay-method";
-import { openWhatsAppBill, whatsappBillUrl } from "@/lib/whatsapp";
 
 export default function InvoicePrint() {
   const { id } = useParams();
@@ -41,20 +40,6 @@ export default function InvoicePrint() {
           Back
         </Link>
         <div className="flex gap-2">
-          {whatsappBillUrl(inv.customer_phone, inv) ? (
-            <button
-              type="button"
-              onClick={() => {
-                setErr("");
-                if (!openWhatsAppBill(whatsappBillUrl(inv.customer_phone, inv))) {
-                  setErr("Could not open WhatsApp");
-                }
-              }}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold"
-            >
-              WhatsApp
-            </button>
-          ) : null}
           <button
             type="button"
             onClick={() => {

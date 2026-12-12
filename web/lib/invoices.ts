@@ -1,6 +1,5 @@
 import { Invoice, InvoiceItem, Payment } from "@prisma/client";
 import { amountInWords, customerKey, money } from "./money";
-import { invoiceShareToken } from "./share-link";
 import { shop } from "./shop";
 
 type Inv = Invoice & { items: InvoiceItem[]; payments: Payment[] };
@@ -26,7 +25,6 @@ export function invoiceOut(inv: Inv, withItems = true) {
     amount_words: amountInWords(total),
     signature_url: inv.signaturePath || inv.signatureFileId ? `/api/files/signature/${inv.id}` : null,
     pdf_url: `/api/files/invoice/${inv.id}`,
-    share_token: invoiceShareToken(inv.id),
     created_at: inv.createdAt.toISOString(),
     delivered_at: inv.deliveredAt ? inv.deliveredAt.toISOString() : null,
     settled_at: inv.settledAt ? inv.settledAt.toISOString() : null,
