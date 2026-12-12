@@ -12,6 +12,7 @@ type Customer = {
   shop: string;
   invoice_count: number;
   credit_outstanding: number;
+  advance_balance?: number;
 };
 
 export default function CustomersPage() {
@@ -66,9 +67,14 @@ export default function CustomersPage() {
                   {` · ${c.invoice_count} ${c.invoice_count === 1 ? "bill" : "bills"}`}
                 </p>
               </div>
-              {c.credit_outstanding > 0 && (
-                <p className="text-xs font-semibold text-orange-900 shrink-0">{inr(c.credit_outstanding)}</p>
-              )}
+              <div className="text-right shrink-0">
+                {c.credit_outstanding > 0 && (
+                  <p className="text-xs font-semibold text-orange-900">{inr(c.credit_outstanding)}</p>
+                )}
+                {(c.advance_balance || 0) > 0 && (
+                  <p className="text-xs font-semibold text-emerald-800">{inr(c.advance_balance)} adv</p>
+                )}
+              </div>
             </div>
           </Link>
         ))}

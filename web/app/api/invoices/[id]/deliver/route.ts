@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireUser, jsonError } from "@/lib/auth";
+import { applyAdvance } from "@/lib/advance";
 import { invoiceInclude, invoiceOut } from "@/lib/invoices";
 import { money } from "@/lib/money";
 import { deliveryNote, payMethod } from "@/lib/pay-method";
@@ -18,56 +19,75 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const body = await req.json();
   if (!["paid", "credit"].includes(body.payment)) return jsonError("payment must be paid or credit");
   const method = payMethod(body.method);
-  const cash = money(body.amount_paid);
-  if (cash < 0) return jsonError("Part payment cannot be negative");
-  if (cash > inv.total) return jsonError("Part payment cannot exceed the bill");
+  const extra = money(body.amount_paid);
+  if (extra < 0) return jsonError("Part payment cannot be negative");
+  if (extra > inv.total) return jsonError("Part payment cannot exceed the bill");
 
-  if (body.payment === "paid" || cash >= inv.total) {
-    const updated = await prisma.invoice.update({
+  const useAdvance = body.use_advance !== false && Boolean(inv.customerId);
+  const wantAdvance = useAdvance ? inv.total : 0;
+
+  let signaturePng: Buffer | null = null;
+  const willNeedSigCheck = body.payment === "credit";
+
+  let updated;
+  try {
+    updated = await prisma.$transaction(async (tx) => {
+    const adv = inv.customerId ? await applyAdvance(tx, inv.customerId, inv.id, wantAdvance) : 0;
+    const remaining = money(Math.max(0, inv.total - adv));
+    const collected = body.payment === "paid" ? remaining : money(Math.min(extra, remaining));
+    if (collected < 0) throw Object.assign(new Error("Part payment cannot be negative"), { status: 400 });
+    const paid = money(adv + collected);
+    const fullyPaid = paid >= inv.total;
+    if (!fullyPaid && willNeedSigCheck && !body.signature) {
+      throw Object.assign(new Error("Customer signature is required for the remaining credit"), { status: 400 });
+    }
+    if (!fullyPaid && !willNeedSigCheck) {
+      throw Object.assign(new Error("Collect the remaining amount or save as credit"), { status: 400 });
+    }
+
+    const payments: { amount: number; kind: string; method: string; note: string }[] = [];
+    if (adv > 0) {
+      payments.push({ amount: adv, kind: "advance", method: "advance", note: "Party advance" });
+    }
+    if (collected > 0) {
+      payments.push({
+        amount: collected,
+        kind: "delivery",
+        method,
+        note: deliveryNote(method, fullyPaid && adv <= 0),
+      });
+    }
+
+    if (!fullyPaid) {
+      try {
+        signaturePng = pngFromDataUrl(String(body.signature));
+      } catch {
+        throw Object.assign(new Error("Invalid signature image"), { status: 400 });
+      }
+      if (!signaturePng || signaturePng.length < 80) {
+        throw Object.assign(new Error("Signature is empty"), { status: 400 });
+      }
+    }
+
+    return tx.invoice.update({
       where: { id: inv.id },
       data: {
-        status: "paid",
-        amountPaid: money(inv.total),
+        status: fullyPaid ? "paid" : "credit",
+        amountPaid: fullyPaid ? money(inv.total) : paid,
         deliveredAt: new Date(),
-        payments: {
-          create: {
-            amount: money(inv.total),
-            kind: "delivery",
-            method,
-            note: deliveryNote(method, true),
-          },
-        },
+        signaturePath: fullyPaid ? inv.signaturePath : `${inv.number}.png`,
+        payments: payments.length ? { create: payments } : undefined,
       },
       include: invoiceInclude,
     });
-    await archiveInvoice(updated.id);
-    const fresh = await prisma.invoice.findUnique({ where: { id: updated.id }, include: invoiceInclude });
-    return NextResponse.json(invoiceOut(fresh || updated));
+    });
+  } catch (e: any) {
+    const status = Number(e?.status) || 400;
+    return jsonError(e instanceof Error ? e.message : "Could not save delivery", status);
   }
 
-  if (!body.signature) return jsonError("Customer signature is required for the remaining credit");
-  let signaturePng: Buffer | null = null;
-  try {
-    signaturePng = pngFromDataUrl(String(body.signature));
-  } catch {
-    return jsonError("Invalid signature image");
-  }
-  if (!signaturePng || signaturePng.length < 80) return jsonError("Signature is empty");
-
-  const updated = await prisma.invoice.update({
-    where: { id: inv.id },
-    data: {
-      status: "credit",
-      amountPaid: cash,
-      signaturePath: `${inv.number}.png`,
-      deliveredAt: new Date(),
-      payments: cash > 0
-        ? { create: { amount: cash, kind: "delivery", method, note: deliveryNote(method, false) } }
-        : undefined,
-    },
-    include: invoiceInclude,
-  });
   await archiveInvoice(updated.id, signaturePng);
   const fresh = await prisma.invoice.findUnique({ where: { id: updated.id }, include: invoiceInclude });
-  return NextResponse.json(invoiceOut(fresh || updated));
+  const out = invoiceOut(fresh || updated) as Record<string, unknown>;
+  return NextResponse.json(out);
 }

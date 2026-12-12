@@ -13,13 +13,15 @@ function methodOf(value: string | null | undefined) {
   return value === "upi" ? "upi" : "cash";
 }
 
+type DayRow = { date: string; cash: number; upi: number; count: number };
+
 export async function GET(req: NextRequest) {
   const { error } = await requireAdmin();
   if (error) return error;
   const ymd = req.nextUrl.searchParams.get("date") || "";
   const selected = dayBoundsIst(ymd || undefined);
 
-  const [dayRows, receipts] = await Promise.all([
+  const [dayRows, receipts, advanceDays, advances] = await Promise.all([
     prisma.$queryRaw<{ day: string; method: string; total: unknown; receipts: unknown }[]>`
       SELECT to_char(timezone('Asia/Kolkata', p."createdAt"), 'YYYY-MM-DD') AS day,
              COALESCE(p.method, 'cash') AS method,
@@ -39,39 +41,90 @@ export async function GET(req: NextRequest) {
         createdAt: { gte: selected.start, lt: selected.end },
       },
       include: {
-        invoice: { select: { id: true, number: true, customerName: true, customerShop: true } },
+        invoice: { select: { id: true, number: true, customerName: true, customerShop: true, customerId: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.$queryRaw<{ day: string; method: string; total: unknown; receipts: unknown }[]>`
+      SELECT to_char(timezone('Asia/Kolkata', a."createdAt"), 'YYYY-MM-DD') AS day,
+             COALESCE(a.method, 'cash') AS method,
+             COALESCE(SUM(a.amount), 0) AS total,
+             COUNT(*)::int AS receipts
+      FROM "Advance" a
+      WHERE a."reversedAt" IS NULL
+        AND a.kind = 'receive'
+      GROUP BY 1, 2
+      ORDER BY 1 DESC
+      LIMIT 120
+    `,
+    prisma.advance.findMany({
+      where: {
+        reversedAt: null,
+        kind: "receive",
+        createdAt: { gte: selected.start, lt: selected.end },
+      },
+      include: {
+        customer: { select: { id: true, name: true, shop: true } },
       },
       orderBy: { createdAt: "desc" },
     }),
   ]);
 
-  const byDay = new Map<string, { date: string; cash: number; upi: number; count: number }>();
-  for (const row of dayRows) {
-    const cur = byDay.get(row.day) || { date: row.day, cash: 0, upi: 0, count: 0 };
-    const total = money(n(row.total));
-    if (methodOf(row.method) === "upi") cur.upi = money(cur.upi + total);
+  const byDay = new Map<string, DayRow>();
+  function addDay(day: string, method: string, totalRaw: unknown, countRaw: unknown) {
+    const cur = byDay.get(day) || { date: day, cash: 0, upi: 0, count: 0 };
+    const total = money(n(totalRaw));
+    if (methodOf(method) === "upi") cur.upi = money(cur.upi + total);
     else cur.cash = money(cur.cash + total);
-    cur.count += n(row.receipts);
-    byDay.set(row.day, cur);
+    cur.count += n(countRaw);
+    byDay.set(day, cur);
   }
+  for (const row of dayRows) addDay(row.day, row.method, row.total, row.receipts);
+  for (const row of advanceDays) addDay(row.day, row.method, row.total, row.receipts);
 
-  const cashReceipts = receipts.filter((p) => methodOf(p.method) === "cash");
-  const upiReceipts = receipts.filter((p) => methodOf(p.method) === "upi");
+  type Out = {
+    id: string;
+    amount: number;
+    kind: string;
+    method: string;
+    note: string;
+    created_at: string;
+    invoice_id: number | null;
+    invoice_number: string;
+    customer_name: string;
+    customer_shop: string;
+    customer_id: number | null;
+  };
 
-  function out(p: (typeof receipts)[number]) {
-    return {
-      id: p.id,
-      amount: money(p.amount),
-      kind: p.kind,
-      method: methodOf(p.method),
-      note: p.note,
-      created_at: p.createdAt.toISOString(),
-      invoice_id: p.invoiceId,
-      invoice_number: p.invoice.number,
-      customer_name: p.invoice.customerName,
-      customer_shop: p.invoice.customerShop,
-    };
-  }
+  const paymentOut: Out[] = receipts.map((p) => ({
+    id: `p-${p.id}`,
+    amount: money(p.amount),
+    kind: p.kind,
+    method: methodOf(p.method),
+    note: p.note,
+    created_at: p.createdAt.toISOString(),
+    invoice_id: p.invoiceId,
+    invoice_number: p.invoice.number,
+    customer_name: p.invoice.customerName,
+    customer_shop: p.invoice.customerShop,
+    customer_id: p.invoice.customerId,
+  }));
+  const advanceOut: Out[] = advances.map((a) => ({
+    id: `a-${a.id}`,
+    amount: money(a.amount),
+    kind: "advance",
+    method: methodOf(a.method),
+    note: a.note,
+    created_at: a.createdAt.toISOString(),
+    invoice_id: a.invoiceId,
+    invoice_number: "Advance",
+    customer_name: a.customer.name,
+    customer_shop: a.customer.shop,
+    customer_id: a.customer.id,
+  }));
+  const all = [...paymentOut, ...advanceOut].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+  const cashReceipts = all.filter((p) => p.method === "cash");
+  const upiReceipts = all.filter((p) => p.method === "upi");
 
   return NextResponse.json({
     date: selected.key,
@@ -80,8 +133,8 @@ export async function GET(req: NextRequest) {
     count: cashReceipts.length,
     upi_total: money(upiReceipts.reduce((s, p) => s + p.amount, 0)),
     upi_count: upiReceipts.length,
-    receipts: cashReceipts.map(out),
-    upi_receipts: upiReceipts.map(out),
+    receipts: cashReceipts,
+    upi_receipts: upiReceipts,
     days: [...byDay.values()]
       .sort((a, b) => (a.date < b.date ? 1 : -1))
       .slice(0, 60)

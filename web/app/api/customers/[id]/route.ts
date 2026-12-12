@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAdmin, jsonError } from "@/lib/auth";
 import { customerKey, money } from "@/lib/money";
+import { advanceBalance } from "@/lib/advance";
 import { invoiceOut } from "@/lib/invoices";
 
 export const preferredRegion = ["sin1"];
@@ -14,7 +15,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const customer = await prisma.customer.findUnique({ where: { id: customerId } });
   if (!customer) return jsonError("Customer not found", 404);
 
-  const [invoices, returns] = await Promise.all([
+  const [invoices, returns, advance_balance, advances] = await Promise.all([
     prisma.invoice.findMany({
       where: { customerId: customer.id, status: { not: "cancelled" } },
       include: {
@@ -28,6 +29,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       where: { customerId: customer.id },
       orderBy: { createdAt: "desc" },
       take: 200,
+    }),
+    advanceBalance(prisma, customerId),
+    prisma.advance.findMany({
+      where: { customerId },
+      orderBy: { createdAt: "desc" },
+      take: 40,
     }),
   ]);
 
@@ -45,6 +52,17 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     customer_key: customerKey(customer.name, customer.phone, customer.id),
     invoice_count: invoices.length,
     credit_outstanding,
+    advance_balance,
+    advances: advances.map((a) => ({
+      id: a.id,
+      amount: money(a.amount),
+      method: a.method,
+      kind: a.kind,
+      note: a.note,
+      invoice_id: a.invoiceId,
+      created_at: a.createdAt.toISOString(),
+      reversed: Boolean(a.reversedAt),
+    })),
     invoices: invoices.map((inv) => invoiceOut(inv as any, false)),
     returns: returns.map((r) => ({
       id: r.id,

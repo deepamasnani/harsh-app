@@ -2,6 +2,7 @@ import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from "pdf-lib";
 import { Invoice, InvoiceItem, Payment } from "@prisma/client";
 import { amountInWords, money } from "./money";
 import { shop } from "./shop";
+import { paymentLineLabel } from "./pay-method";
 
 const PAGE = { w: 595, h: 842 };
 const M = 44;
@@ -188,9 +189,7 @@ export async function buildInvoicePdf(
   let fy = y + boxH - 4;
   const payX = 320;
   for (const p of inv.payments.filter((pay) => !pay.reversedAt)) {
-    const kind = p.kind === "delivery" ? "On delivery" : p.kind === "return" ? "Return" : "Part payment";
-    const via = p.kind === "return" ? "" : p.method === "upi" ? " · UPI" : " · Cash";
-    page.drawText(`${kind}${via}  ${rs(p.amount)}`, { x: payX, y: fy, size: 9, font, color: MUTED });
+    page.drawText(`${paymentLineLabel(p.kind, p.method)}  ${rs(p.amount)}`, { x: payX, y: fy, size: 9, font, color: MUTED });
     fy -= 12;
   }
   if (inv.deliveredAt) {

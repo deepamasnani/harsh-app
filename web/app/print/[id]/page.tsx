@@ -10,6 +10,7 @@ import { useAuth } from "@/components/AuthProvider";
 import AuthImg from "@/components/AuthImg";
 import BillActions from "@/components/BillActions";
 import { saveOrShareFile } from "@/lib/share-file";
+import { paymentLineLabel } from "@/lib/pay-method";
 
 export default function InvoicePrint() {
   const { id } = useParams();
@@ -184,8 +185,7 @@ export default function InvoicePrint() {
               <div className="mb-2 text-left">
                 {inv.payments.map((p) => (
                   <p key={p.id}>
-                    {p.kind === "delivery" ? "On delivery" : "Part payment"}
-                    {p.method === "upi" ? " · UPI" : " · Cash"} {inr(p.amount)}
+                    {paymentLineLabel(p.kind, p.method)} {inr(p.amount)}
                   </p>
                 ))}
               </div>
@@ -261,8 +261,7 @@ export default function InvoicePrint() {
           <div className="mt-1 text-[10px]">
             {inv.payments.map((p) => (
               <p key={p.id}>
-                {p.kind === "delivery" ? "On delivery" : p.kind === "return" ? "Return" : "Collected"}
-                {p.kind !== "return" ? (p.method === "upi" ? " · UPI" : " · Cash") : ""} {inr(p.amount)}
+                {paymentLineLabel(p.kind, p.method)} {inr(p.amount)}
               </p>
             ))}
           </div>

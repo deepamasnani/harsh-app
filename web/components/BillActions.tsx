@@ -24,7 +24,7 @@ export default function BillActions({
   const [err, setErr] = useState("");
 
   const cashPayments = (invoice.payments || []).filter(
-    (p: any) => p.kind === "delivery" || p.kind === "settlement"
+    (p: any) => p.kind === "delivery" || p.kind === "settlement" || p.kind === "advance"
   );
   const lastCash = cashPayments[cashPayments.length - 1];
   const canEdit = invoice.status && invoice.status !== "cancelled";
@@ -36,7 +36,9 @@ export default function BillActions({
     if (!lastCash) return;
     if (
       !confirm(
-        `Undo ${lastCash.method === "upi" ? "UPI" : "cash"} received of ${inr(lastCash.amount)} on ${invoice.number}? The bill will go back to unpaid/credit if anything is still due.`
+        lastCash.kind === "advance"
+          ? `Undo advance of ${inr(lastCash.amount)} on ${invoice.number}? That money goes back on this party's advance.`
+          : `Undo ${lastCash.method === "upi" ? "UPI" : "cash"} received of ${inr(lastCash.amount)} on ${invoice.number}? The bill will go back to unpaid/credit if anything is still due.`
       )
     ) {
       return;
@@ -106,7 +108,13 @@ export default function BillActions({
         )}
         {canUndo && (
           <button type="button" disabled={Boolean(busy)} onClick={undoCash} className="text-stone-600 disabled:opacity-50">
-            {busy === "unpay" ? "Undoing…" : lastCash?.method === "upi" ? "Undo UPI" : "Undo cash"}
+            {busy === "unpay"
+              ? "Undoing…"
+              : lastCash?.kind === "advance"
+                ? "Undo advance"
+                : lastCash?.method === "upi"
+                  ? "Undo UPI"
+                  : "Undo cash"}
           </button>
         )}
         {canCancel && (

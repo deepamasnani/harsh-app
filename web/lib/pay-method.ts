@@ -14,8 +14,15 @@ export function deliveryNote(method: PayMethod, full: boolean) {
 }
 
 export function paymentLineLabel(kind: string, method?: string | null) {
+  if (kind === "advance") return "Advance";
+  if (kind === "return") return "Return";
   const via = method === "upi" ? "UPI" : "Cash";
   if (kind === "delivery") return `On delivery · ${via}`;
-  if (kind === "return") return "Return";
   return `Collected · ${via}`;
+}
+
+export function cashReceiptKind(kind: string) {
+  if (kind === "delivery") return "On delivery";
+  if (kind === "advance") return "Advance";
+  return "Collected";
 }

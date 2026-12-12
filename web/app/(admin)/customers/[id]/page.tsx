@@ -9,6 +9,7 @@ import AuthImg from "@/components/AuthImg";
 import PayBox from "@/components/PayBox";
 import BillActions from "@/components/BillActions";
 import SettleAllBox from "@/components/SettleAllBox";
+import AdvanceBox from "@/components/AdvanceBox";
 import StatusBadge from "@/components/StatusBadge";
 import ReturnBox from "@/components/ReturnBox";
 import { inr, qty, when } from "@/lib/utils";
@@ -47,6 +48,9 @@ export default function CustomerPage() {
       {data.credit_outstanding > 0 && (
         <p className="mt-2 text-orange-900 font-semibold">Credit due {inr(data.credit_outstanding)}</p>
       )}
+      {data.advance_balance > 0 && (
+        <p className="mt-2 text-emerald-800 font-semibold">Advance on hand {inr(data.advance_balance)}</p>
+      )}
 
       <div className="mt-4 flex gap-2">
         <Link
@@ -61,12 +65,14 @@ export default function CustomerPage() {
       {data.credit_outstanding > 0 && (
         <SettleAllBox customerKey={data.customer_key} outstanding={data.credit_outstanding} onPaid={load} />
       )}
+      <AdvanceBox customerId={data.id} balance={data.advance_balance || 0} onPaid={load} />
 
       <div className="flex gap-2 overflow-x-auto mt-5 mb-3">
         {[
           { id: "bills", label: `Bills · ${bills.length}` },
           { id: "credit", label: `Credit · ${credits.length}` },
           { id: "returns", label: `Returns · ${returns.length}` },
+          { id: "advance", label: `Advance · ${(data.advances || []).length}` },
         ].map((t) => (
           <button
             key={t.id}
@@ -81,7 +87,7 @@ export default function CustomerPage() {
         ))}
       </div>
 
-      {tab !== "returns" && (
+      {tab !== "returns" && tab !== "advance" && (
         <div className="space-y-3">
           {(tab === "credit" ? credits : bills).map((inv) => (
             <div key={inv.id} className="rounded-2xl bg-white border border-slate-200 p-4">
@@ -122,6 +128,30 @@ export default function CustomerPage() {
           {!(tab === "credit" ? credits : bills).length && (
             <p className="text-slate-500 text-sm">{tab === "credit" ? "No open credit." : "No bills yet."}</p>
           )}
+        </div>
+      )}
+
+      {tab === "advance" && (
+        <div className="space-y-2">
+          {(data.advances || []).map((a) => (
+            <div key={a.id} className="rounded-2xl bg-white border border-slate-200 px-4 py-3">
+              <div className="flex justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-medium leading-snug">
+                    {a.kind === "receive" ? "Received" : a.kind === "apply" ? "Used on bill" : a.kind === "reverse" ? "Put back" : a.kind}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {a.method === "upi" ? "UPI" : a.method === "cash" ? "Cash" : a.method}
+                    {a.note ? ` · ${a.note}` : ""} · {when(a.created_at)}
+                  </p>
+                </div>
+                <p className={`font-semibold shrink-0 ${a.amount < 0 ? "text-slate-600" : "text-emerald-800"}`}>
+                  {a.amount < 0 ? inr(a.amount) : `+${inr(a.amount)}`}
+                </p>
+              </div>
+            </div>
+          ))}
+          {!(data.advances || []).length && <p className="text-slate-500 text-sm">No advance recorded yet.</p>}
         </div>
       )}
 

@@ -34,8 +34,10 @@ export default function ReceiptDetail() {
     return () => document.body.classList.remove("signing");
   }, [mode]);
 
+  const wallet = Number(inv?.advance_balance) || 0;
+  const afterAdvance = inv ? Math.max(0, Number(inv.total) - wallet) : 0;
   const cash = Number(cashNow) || 0;
-  const creditDue = inv ? Math.max(0, Number(inv.total) - cash) : 0;
+  const creditDue = Math.max(0, afterAdvance - cash);
 
   async function deliver(payment, payMethod = "cash") {
     setErr("");
@@ -112,7 +114,8 @@ export default function ReceiptDetail() {
         <ul className="mt-3 text-sm text-stone-600 space-y-1">
           {inv.payments.map((p) => (
             <li key={p.id}>
-              {p.kind === "delivery" ? "On delivery" : "Later"} · {p.method === "upi" ? "UPI" : "Cash"} · {inr(p.amount)}
+              {p.kind === "advance" ? "Advance" : p.kind === "delivery" ? "On delivery" : "Later"}
+              {p.kind === "advance" ? "" : p.method === "upi" ? " · UPI" : " · Cash"} · {inr(p.amount)}
             </li>
           ))}
         </ul>
@@ -127,20 +130,38 @@ export default function ReceiptDetail() {
 
       {pending && mode === null && (
         <div className="mt-6 space-y-3">
-          <button
-            onClick={() => deliver("paid", "cash")}
-            disabled={busy}
-            className="w-full rounded-2xl bg-emerald-700 text-white py-4 text-lg font-semibold disabled:opacity-60"
-          >
-            {busy ? "Saving…" : "Collected full cash"}
-          </button>
-          <button
-            onClick={() => deliver("paid", "upi")}
-            disabled={busy}
-            className="w-full rounded-2xl bg-sky-700 text-white py-4 text-lg font-semibold disabled:opacity-60"
-          >
-            {busy ? "Saving…" : "Collected full UPI"}
-          </button>
+          {wallet > 0 && (
+            <p className="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-900">
+              {inr(wallet)} party advance will be used first
+              {afterAdvance > 0 ? `. Remaining ${inr(afterAdvance)}.` : ". This bill is covered."}
+            </p>
+          )}
+          {afterAdvance > 0 ? (
+            <>
+              <button
+                onClick={() => deliver("paid", "cash")}
+                disabled={busy}
+                className="w-full rounded-2xl bg-emerald-700 text-white py-4 text-lg font-semibold disabled:opacity-60"
+              >
+                {busy ? "Saving…" : wallet > 0 ? `Collected remaining cash ${inr(afterAdvance)}` : "Collected full cash"}
+              </button>
+              <button
+                onClick={() => deliver("paid", "upi")}
+                disabled={busy}
+                className="w-full rounded-2xl bg-sky-700 text-white py-4 text-lg font-semibold disabled:opacity-60"
+              >
+                {busy ? "Saving…" : wallet > 0 ? `Collected remaining UPI ${inr(afterAdvance)}` : "Collected full UPI"}
+              </button>
+            </>
+          ) : (
+            <button
+              onClick={() => deliver("paid", "cash")}
+              disabled={busy}
+              className="w-full rounded-2xl bg-emerald-700 text-white py-4 text-lg font-semibold disabled:opacity-60"
+            >
+              {busy ? "Saving…" : "Use advance — mark paid"}
+            </button>
+          )}
           <button
             onClick={() => setMode("credit")}
             className="w-full rounded-2xl bg-ink text-white py-4 text-lg font-semibold"
@@ -160,7 +181,10 @@ export default function ReceiptDetail() {
           </div>
           <div className="px-4 flex-1 flex flex-col min-h-0 overflow-y-auto">
             <h2 className="font-display text-2xl">Part payment</h2>
-            <p className="text-stone-600 text-sm mt-1">Bill {inr(inv.total)}. Enter amount taken now — the rest is credit.</p>
+            <p className="text-stone-600 text-sm mt-1">
+              Bill {inr(inv.total)}
+              {wallet > 0 ? ` · advance ${inr(Math.min(wallet, Number(inv.total)))} used first` : ""}. Enter amount taken now — the rest is credit.
+            </p>
             <div className="flex gap-1 mt-3">
               <button
                 type="button"

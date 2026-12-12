@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
+import { restoreAdvance } from "./advance";
 import { invoiceInclude } from "./invoices";
 import { money } from "./money";
 
@@ -26,6 +27,10 @@ export type ResolvedLine = {
 
 export function isCashKind(kind: string) {
   return kind === "delivery" || kind === "settlement";
+}
+
+export function isReversibleKind(kind: string) {
+  return kind === "delivery" || kind === "settlement" || kind === "advance";
 }
 
 export function activePayments<T extends { reversedAt?: Date | null }>(payments: T[]) {
@@ -196,7 +201,7 @@ export async function reverseLastCash(invoiceId: number, actor: BillActor, payme
   const inv = await prisma.invoice.findUnique({ where: { id: invoiceId }, include: invoiceInclude });
   if (!inv) throw Object.assign(new Error("Invoice not found"), { status: 404 });
   const cash = activePayments(inv.payments)
-    .filter((p) => isCashKind(p.kind))
+    .filter((p) => isReversibleKind(p.kind))
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id - a.id);
   if (!cash.length) throw new Error("No cash receipt to undo on this bill");
   const target = paymentId ? cash.find((p) => p.id === paymentId) : cash[0];
@@ -204,6 +209,9 @@ export async function reverseLastCash(invoiceId: number, actor: BillActor, payme
 
   const updated = await prisma.$transaction(async (tx) => {
     await tx.payment.update({ where: { id: target.id }, data: { reversedAt: new Date() } });
+    if (target.kind === "advance" && inv.customerId) {
+      await restoreAdvance(tx, inv.customerId, target.amount, inv.id);
+    }
     const remaining = inv.payments.filter((p) => p.id !== target.id && !p.reversedAt);
     const paid = money(Math.min(paidFromPayments(remaining), inv.total));
     const delivered = Boolean(inv.deliveredAt) && inv.status !== "pending";
@@ -250,6 +258,14 @@ export async function deleteInvoiceHard(invoiceId: number, actor: BillActor) {
         where: { id: item.productId },
         data: { stock: { increment: item.quantity } },
       });
+    }
+    if (inv.customerId) {
+      const adv = money(
+        activePayments(inv.payments)
+          .filter((p) => p.kind === "advance")
+          .reduce((s, p) => s + p.amount, 0)
+      );
+      if (adv > 0) await restoreAdvance(tx, inv.customerId, adv, inv.id);
     }
     await writeAudit(tx, {
       action: "invoice_deleted",

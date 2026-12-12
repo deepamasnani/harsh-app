@@ -6,7 +6,8 @@ export async function applyAmountToCredit(
   customerId: number,
   amount: number,
   kind: string,
-  note: string
+  note: string,
+  method = "cash"
 ) {
   let left = money(amount);
   if (left <= 0) return 0;
@@ -27,7 +28,7 @@ export async function applyAmountToCredit(
         amountPaid: settled ? money(inv.total) : paid,
         status: settled ? "settled" : "credit",
         settledAt: settled ? new Date() : inv.settledAt,
-        payments: { create: { amount: take, kind, note } },
+        payments: { create: { amount: take, kind, method, note } },
       },
     });
     left = money(left - take);

@@ -40,9 +40,18 @@ export async function GET() {
         (SELECT COUNT(*) FROM "Invoice" WHERE "createdAt" >= ${start} AND status <> 'cancelled') AS today_bills,
         (SELECT COALESCE(SUM(total), 0) FROM "Invoice" WHERE "createdAt" >= ${start} AND status <> 'cancelled') AS today_amount,
         (SELECT COALESCE(SUM(amount), 0) FROM "StockReturn" WHERE "createdAt" >= ${start}) AS today_returns,
-        (SELECT COALESCE(SUM(amount), 0) FROM "Payment" WHERE "reversedAt" IS NULL AND kind IN ('delivery', 'settlement') AND COALESCE(method, 'cash') = 'cash' AND "createdAt" >= ${start}) AS today_cash,
-        (SELECT COALESCE(SUM(amount), 0) FROM "Payment" WHERE "reversedAt" IS NULL AND kind IN ('delivery', 'settlement') AND COALESCE(method, 'cash') = 'cash' AND "createdAt" >= ${yesterdayStart} AND "createdAt" < ${start}) AS yesterday_cash,
-        (SELECT COALESCE(SUM(amount), 0) FROM "Payment" WHERE "reversedAt" IS NULL AND kind IN ('delivery', 'settlement') AND method = 'upi' AND "createdAt" >= ${start}) AS today_upi,
+        (
+          (SELECT COALESCE(SUM(amount), 0) FROM "Payment" WHERE "reversedAt" IS NULL AND kind IN ('delivery', 'settlement') AND COALESCE(method, 'cash') = 'cash' AND "createdAt" >= ${start})
+          + (SELECT COALESCE(SUM(amount), 0) FROM "Advance" WHERE "reversedAt" IS NULL AND kind = 'receive' AND COALESCE(method, 'cash') = 'cash' AND "createdAt" >= ${start})
+        ) AS today_cash,
+        (
+          (SELECT COALESCE(SUM(amount), 0) FROM "Payment" WHERE "reversedAt" IS NULL AND kind IN ('delivery', 'settlement') AND COALESCE(method, 'cash') = 'cash' AND "createdAt" >= ${yesterdayStart} AND "createdAt" < ${start})
+          + (SELECT COALESCE(SUM(amount), 0) FROM "Advance" WHERE "reversedAt" IS NULL AND kind = 'receive' AND COALESCE(method, 'cash') = 'cash' AND "createdAt" >= ${yesterdayStart} AND "createdAt" < ${start})
+        ) AS yesterday_cash,
+        (
+          (SELECT COALESCE(SUM(amount), 0) FROM "Payment" WHERE "reversedAt" IS NULL AND kind IN ('delivery', 'settlement') AND method = 'upi' AND "createdAt" >= ${start})
+          + (SELECT COALESCE(SUM(amount), 0) FROM "Advance" WHERE "reversedAt" IS NULL AND kind = 'receive' AND method = 'upi' AND "createdAt" >= ${start})
+        ) AS today_upi,
         (SELECT COUNT(*) FROM "Invoice" WHERE status = 'pending') AS pending_deliveries,
         (SELECT COALESCE(SUM(total), 0) FROM "Invoice" WHERE status = 'pending') AS pending_amount,
         (SELECT COUNT(*) FROM "Invoice" WHERE status = 'credit') AS credit_count,

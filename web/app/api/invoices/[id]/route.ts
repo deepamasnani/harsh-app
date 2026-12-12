@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAdmin, requireUser, jsonError } from "@/lib/auth";
+import { advanceBalance } from "@/lib/advance";
 import { invoiceInclude, invoiceOut } from "@/lib/invoices";
 import { applyInvoiceEdit, deleteInvoiceHard } from "@/lib/bills";
 import { staffCanSeeInvoice } from "@/lib/money";
@@ -23,7 +24,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (user!.role === "staff" && !staffCanSeeInvoice(inv)) {
     return jsonError("Invoice not found", 404);
   }
-  return NextResponse.json(invoiceOut(inv));
+  const data = invoiceOut(inv) as Record<string, unknown>;
+  data.advance_balance = inv.customerId ? await advanceBalance(prisma, inv.customerId) : 0;
+  return NextResponse.json(data);
 }
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {

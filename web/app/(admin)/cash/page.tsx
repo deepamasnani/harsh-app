@@ -4,16 +4,18 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { inr, when } from "@/lib/utils";
+import { cashReceiptKind } from "@/lib/pay-method";
 
 type Receipt = {
-  id: number;
+  id: string | number;
   amount: number;
   kind: string;
   method?: string;
   created_at: string;
-  invoice_id: number;
+  invoice_id: number | null;
   invoice_number: string;
   customer_name: string;
+  customer_id?: number | null;
 };
 
 type DayRow = { date: string; label: string; total: number; upi?: number; count: number };
@@ -52,7 +54,7 @@ export default function CashReceivedPage() {
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">Cash received</h1>
       <p className="text-slate-500 text-sm mt-1 mb-4">
-        Cash and UPI are counted separately. Credit is not included until money is collected.
+        Cash and UPI are counted separately. Party advance received today is included. Applying advance to a later bill is not new cash.
       </p>
 
       <label className="text-xs font-medium text-slate-500">Date</label>
@@ -111,14 +113,14 @@ export default function CashReceivedPage() {
         {data.receipts.map((r) => (
           <Link
             key={r.id}
-            href={`/print/${r.invoice_id}`}
+            href={r.invoice_id ? `/print/${r.invoice_id}` : r.customer_id ? `/customers/${r.customer_id}` : "/cash"}
             className="block rounded-2xl bg-white border border-slate-200 px-4 py-3"
           >
             <div className="flex justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-medium leading-snug">{r.customer_name}</p>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  {r.invoice_number} · Cash · {r.kind === "delivery" ? "On delivery" : "Collected"} · {when(r.created_at)}
+                  {r.invoice_number} · Cash · {cashReceiptKind(r.kind)} · {when(r.created_at)}
                 </p>
               </div>
               <p className="font-semibold shrink-0 tabular-nums">{inr(r.amount)}</p>
@@ -135,14 +137,14 @@ export default function CashReceivedPage() {
         {(data.upi_receipts || []).map((r) => (
           <Link
             key={r.id}
-            href={`/print/${r.invoice_id}`}
+            href={r.invoice_id ? `/print/${r.invoice_id}` : r.customer_id ? `/customers/${r.customer_id}` : "/cash"}
             className="block rounded-2xl bg-white border border-slate-200 px-4 py-3"
           >
             <div className="flex justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-medium leading-snug">{r.customer_name}</p>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  {r.invoice_number} · UPI · {r.kind === "delivery" ? "On delivery" : "Collected"} · {when(r.created_at)}
+                  {r.invoice_number} · UPI · {cashReceiptKind(r.kind)} · {when(r.created_at)}
                 </p>
               </div>
               <p className="font-semibold shrink-0 tabular-nums">{inr(r.amount)}</p>

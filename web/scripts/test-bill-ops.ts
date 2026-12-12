@@ -39,6 +39,7 @@ async function cleanup() {
   const customer = await prisma.customer.findFirst({ where: { name: NAME } });
   if (customer) {
     await prisma.invoice.deleteMany({ where: { customerId: customer.id } });
+    await prisma.advance.deleteMany({ where: { customerId: customer.id } }).catch(() => undefined);
     await prisma.customer.delete({ where: { id: customer.id } }).catch(() => undefined);
   }
 }

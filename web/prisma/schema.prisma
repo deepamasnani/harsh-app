@@ -37,6 +37,7 @@ model Customer {
   shop     String        @default("")
   invoices Invoice[]
   returns  StockReturn[]
+  advances Advance[]
 }
 
 model Invoice {
@@ -93,6 +94,22 @@ model StockReturn {
   amount     Float
   note       String   @default("")
   createdAt  DateTime @default(now())
+
+  @@index([customerId])
+  @@index([createdAt])
+}
+
+model Advance {
+  id         Int       @id @default(autoincrement())
+  customerId Int
+  customer   Customer  @relation(fields: [customerId], references: [id])
+  amount     Float
+  method     String    @default("cash")
+  kind       String
+  note       String    @default("")
+  invoiceId  Int?
+  createdAt  DateTime  @default(now())
+  reversedAt DateTime?
 
   @@index([customerId])
   @@index([createdAt])
