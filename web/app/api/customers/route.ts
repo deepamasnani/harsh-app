@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { jsonError, requireAdmin } from "@/lib/auth";
+import { getOrCreateCustomer } from "@/lib/customers";
 import { customerKey, money } from "@/lib/money";
 
 export const preferredRegion = ["sin1"];
@@ -53,4 +54,27 @@ export async function GET(req: NextRequest) {
       customer_key: customerKey(c.name, c.phone, c.id),
     }))
   );
+}
+
+export async function POST(req: Request) {
+  const { error } = await requireAdmin();
+  if (error) return error;
+  const body = await req.json().catch(() => ({}));
+  const name = String(body.name || "").trim();
+  if (!name) return jsonError("Enter the party name");
+  try {
+    const created = await getOrCreateCustomer(name, String(body.phone || ""), String(body.shop || ""));
+    return NextResponse.json({
+      id: created.id,
+      name: created.name,
+      phone: created.phone || "",
+      shop: created.shop || "",
+      invoice_count: 0,
+      credit_outstanding: 0,
+      advance_balance: 0,
+      customer_key: customerKey(created.name, created.phone, created.id),
+    });
+  } catch (e) {
+    return jsonError(e instanceof Error ? e.message : "Could not save this party");
+  }
 }

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { inr } from "@/lib/utils";
 
@@ -15,15 +16,23 @@ type Customer = {
   advance_balance?: number;
 };
 
+const empty = { name: "", phone: "", shop: "" };
+
 export default function CustomersPage() {
+  const nav = useRouter();
   const [rows, setRows] = useState<Customer[]>([]);
   const [q, setQ] = useState("");
   const [err, setErr] = useState("");
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(empty);
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    setRows(await api("/api/customers", { skipCache: true }));
+  }
 
   useEffect(() => {
-    api("/api/customers")
-      .then(setRows)
-      .catch((e: Error) => setErr(e.message));
+    load().catch((e: Error) => setErr(e.message));
   }, []);
 
   const needle = q.trim().toLowerCase();
@@ -37,12 +46,87 @@ export default function CustomersPage() {
     [rows, needle]
   );
 
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setErr("");
+    if (!form.name.trim()) {
+      setErr("Enter the party name");
+      return;
+    }
+    setBusy(true);
+    try {
+      const created = await api("/api/customers", {
+        method: "POST",
+        body: { name: form.name, phone: form.phone, shop: form.shop },
+      });
+      setForm(empty);
+      setOpen(false);
+      nav.push(`/customers/${created.id}`);
+    } catch (ex: any) {
+      setErr(ex.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div>
-      <h1 className="text-2xl font-semibold tracking-tight mb-1">Customers</h1>
-      <p className="text-slate-500 text-sm mb-4">
-        {needle ? `${shown.length} of ${rows.length}` : rows.length} saved names. Open one for bills, credit, and returns.
-      </p>
+      <div className="flex items-start justify-between gap-3 mb-1">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Customers</h1>
+          <p className="text-slate-500 text-sm mt-1">
+            {needle ? `${shown.length} of ${rows.length}` : rows.length} saved names. Add a party here, then bills or
+            advance.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen((v) => !v);
+            setErr("");
+          }}
+          className="shrink-0 rounded-xl bg-ink text-white px-3 py-2 text-sm font-semibold"
+        >
+          {open ? "Cancel" : "Add party"}
+        </button>
+      </div>
+
+      {open && (
+        <form onSubmit={save} className="mt-4 mb-4 rounded-3xl bg-white border border-slate-200 p-4 space-y-2">
+          <p className="font-semibold">New party</p>
+          <input
+            value={form.name}
+            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+            placeholder="Party name"
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 outline-none focus:border-ink"
+            autoComplete="off"
+            autoFocus
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              value={form.phone}
+              onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+              placeholder="Phone (optional)"
+              inputMode="tel"
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 outline-none focus:border-ink"
+            />
+            <input
+              value={form.shop}
+              onChange={(e) => setForm((f) => ({ ...f, shop: e.target.value }))}
+              placeholder="Shop / site"
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 outline-none focus:border-ink"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={busy}
+            className="w-full rounded-xl bg-brass-600 text-white py-3 text-sm font-semibold disabled:opacity-60"
+          >
+            {busy ? "Saving…" : "Save party"}
+          </button>
+        </form>
+      )}
+
       <input
         value={q}
         onChange={(e) => setQ(e.target.value)}
@@ -80,7 +164,7 @@ export default function CustomersPage() {
         ))}
         {!shown.length && (
           <p className="text-slate-500 text-sm">
-            {needle ? "No matching customer." : "No saved names yet. They appear after you generate a bill."}
+            {needle ? "No matching customer." : "No saved names yet. Use Add party, or they appear after a bill."}
           </p>
         )}
       </div>
